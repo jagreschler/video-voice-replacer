@@ -1,6 +1,6 @@
 import pytest
 
-from tests.media_probe import run_ffmpeg
+from tests.sample_videos import run_ffmpeg
 
 
 @pytest.fixture

@@ -2,17 +2,15 @@ import subprocess
 from pathlib import Path
 
 from video_voice_replacer.errors import MissingFfmpeg, NoAudioTrack, VideoUnreadable
-from video_voice_replacer.events import EVENT_AUDIO_EXTRACTED, shared_event_bus
+from video_voice_replacer.events import EVENT_AUDIO_EXTRACTED
 
 MISSING_FFMPEG_MESSAGE = "ffmpeg is not installed. Install ffmpeg and try again."
 
 
 class ExtractAudio:
-    def __init__(self, *, video_path, output_path, event_bus=None):
+    def __init__(self, *, video_path, output_path, event_bus):
         self.video_path = str(video_path)
         self.output_path = str(output_path)
-        if event_bus is None:
-            event_bus = shared_event_bus
         self.event_bus = event_bus
 
     def call(self):

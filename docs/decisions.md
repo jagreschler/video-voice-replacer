@@ -22,7 +22,7 @@ The package lives in `src/video_voice_replacer/`. Tests then import the installe
 
 When extraction finishes, `ExtractAudio` publishes `EVENT_AUDIO_EXTRACTED` on an `EventBus`. The name is past tense, which matches "this already happened." Later steps (transcribe, edit, re-voice, mux) can subscribe without this command calling them. The bus is a few lines in `events.py`. A framework would be overkill, and skipping events now would make the next steps call each other directly.
 
-The command receives the bus in its constructor (composition). There is no mixin.
+`event_bus` is a required keyword argument. The CLI creates the `EventBus` and passes it in. There is no module-level default bus, so a command cannot publish on a bus the caller did not provide. There is no mixin.
 
 ### Boolean checks in tests
 
@@ -30,8 +30,8 @@ PEP 8 says not to write `value == False`. Tests use `not path.exists()` instead.
 
 ### Test helpers
 
-`tests/media_probe.py` asks ffprobe how long a file is and whether it has an audio stream. `tests/__init__.py` is empty on purpose: it makes `tests` a package so the tests can import that helper. pytest is configured with `pythonpath = ["."]` so that import works. The program itself is still imported from the installed package.
+`tests/media_probe.py` asks ffprobe how long a file is and whether it has an audio stream. `tests/sample_videos.py` runs ffmpeg to build the tiny videos the fixtures use. `tests/__init__.py` is empty on purpose: it makes `tests` a package so the tests can import those helpers. pytest is configured with `pythonpath = ["."]` so that import works. The program itself is still imported from the installed package.
 
 ### One command class per step
 
-`ExtractAudio` takes `video_path` and `output_path` as keyword arguments and does the work in `call()`. The CLI only parses arguments and calls that method. Tests call the same method, so they do not depend on the wording of the source code.
+`ExtractAudio` takes `video_path`, `output_path`, and `event_bus` as keyword arguments and does the work in `call()`. The CLI only parses arguments, creates the bus, and calls that method. `main` returns that result directly. argparse already requires the `extract-audio` subcommand, so there is no second return for a missing command. Tests call the same method, so they do not depend on the wording of the source code.

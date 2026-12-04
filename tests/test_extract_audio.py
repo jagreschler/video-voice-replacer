@@ -54,7 +54,11 @@ def test_call_raises_when_ffmpeg_is_missing(talking_video, tmp_path, monkeypatch
     empty_directory = tmp_path / "empty-bin"
     empty_directory.mkdir()
     monkeypatch.setenv("PATH", str(empty_directory))
-    command = ExtractAudio(video_path=talking_video, output_path=output_path)
+    command = ExtractAudio(
+        video_path=talking_video,
+        output_path=output_path,
+        event_bus=EventBus(),
+    )
 
     with pytest.raises(MissingFfmpeg, match="ffmpeg"):
         command.call()
@@ -64,7 +68,11 @@ def test_call_rejects_a_file_that_is_not_a_video(tmp_path):
     video_path = tmp_path / "notes.txt"
     video_path.write_text("not a video")
     output_path = tmp_path / "notes.wav"
-    command = ExtractAudio(video_path=video_path, output_path=output_path)
+    command = ExtractAudio(
+        video_path=video_path,
+        output_path=output_path,
+        event_bus=EventBus(),
+    )
 
     with pytest.raises(VideoUnreadable, match="Could not read"):
         command.call()

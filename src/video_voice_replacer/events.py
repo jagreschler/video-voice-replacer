@@ -16,6 +16,3 @@ class EventBus:
         event_listeners = self.listeners.get(event_name, [])
         for listener in event_listeners:
             listener(details)
-
-
-shared_event_bus = EventBus()

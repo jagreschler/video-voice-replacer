@@ -32,6 +32,10 @@ PEP 8 says not to write `value == False`. Tests use `not path.exists()` instead.
 
 `tests/media_probe.py` asks ffprobe how long a file is and whether it has an audio stream. `tests/sample_videos.py` runs ffmpeg to build the tiny videos the fixtures use. `tests/__init__.py` is empty on purpose: it makes `tests` a package so the tests can import those helpers. pytest is configured with `pythonpath = ["."]` so that import works. The program itself is still imported from the installed package.
 
+### Git flow
+
+This repository uses [git flow](https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow). Feature branches come off `develop` and merge back into it, and `main` only gets releases. CI runs on pushes to both `main` and `develop`.
+
 ### One command class per step
 
 `ExtractAudio` takes `video_path`, `output_path`, and `event_bus` as keyword arguments and does the work in `call()`. The CLI only parses arguments, creates the bus, and calls that method. `main` returns that result directly. argparse already requires the `extract-audio` subcommand, so there is no second return for a missing command. Tests call the same method, so they do not depend on the wording of the source code.

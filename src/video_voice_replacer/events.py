@@ -1,0 +1,21 @@
+EVENT_AUDIO_EXTRACTED = "audio_extracted"
+
+
+class EventBus:
+    def __init__(self):
+        self.listeners = {}
+
+    def subscribe(self, event_name, listener):
+        event_listeners = self.listeners.get(event_name)
+        if event_listeners is None:
+            event_listeners = []
+            self.listeners[event_name] = event_listeners
+        event_listeners.append(listener)
+
+    def publish(self, event_name, **details):
+        event_listeners = self.listeners.get(event_name, [])
+        for listener in event_listeners:
+            listener(details)
+
+
+shared_event_bus = EventBus()

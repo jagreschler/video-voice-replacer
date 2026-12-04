@@ -1,0 +1,51 @@
+import pytest
+
+from tests.media_probe import run_ffmpeg
+
+
+@pytest.fixture
+def talking_video(tmp_path):
+    video_path = tmp_path / "talking.mp4"
+    run_ffmpeg(
+        [
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=160x120:rate=10",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:sample_rate=16000",
+            "-t",
+            "1",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            str(video_path),
+        ]
+    )
+    return video_path
+
+
+@pytest.fixture
+def silent_video(tmp_path):
+    video_path = tmp_path / "silent.mp4"
+    run_ffmpeg(
+        [
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=160x120:rate=10",
+            "-t",
+            "1",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            str(video_path),
+        ]
+    )
+    return video_path

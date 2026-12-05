@@ -265,3 +265,9 @@ A missing background file says that file does not exist, and the command exits 1
 ### Tests grouped by what they check
 
 The replace-audio tests were two long files. The functions moved as they were. `test_replace_video_audio.py` is the voice-only happy path. `test_replace_video_audio_mix.py` is the background mix. `test_replace_video_audio_guards.py` refuses an output that is the input video, the new voice, or the background. `test_replace_video_audio_failures.py` covers a missing or unreadable file and a missing ffmpeg. `test_replace_audio_command.py` writes the video and mixes a background. `test_replace_audio_command_errors.py` is the CLI error reports. `talking_video` and `speech_audio` were already shared from `tests/conftest.py`. The mix fixture and the voice-only fixture stay in the one file that uses them.
+
+## 2026-12-05 — WAV length comes from the bytes
+
+xAI streams the speech WAV. While those bytes are still arriving, the file does not know how long the audio will be. The RIFF size and the data size in the header are a placeholder, `0xFFFFFFFF`, which means "unknown." Python's `wave` module treats that number as a real length. `getnframes()` then reports about two billion frames for a short clip. `build_wav_timeline` would build a timeline that long, and writing the WAV header would crash, because a length in a WAV file has to fit in 32 bits.
+
+`read_wav_clip` reads every frame that is actually in the file. The frame count is `len(frames) // (sample_width * channel_count)`. The header's frame count is not used. A finished WAV, whose header already matches its audio, still gets the same count.

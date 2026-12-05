@@ -31,8 +31,11 @@ def read_wav_clip(wav_bytes):
         channel_count = wav_file.getnchannels()
         sample_width = wav_file.getsampwidth()
         sample_rate = wav_file.getframerate()
-        frame_count = wav_file.getnframes()
-        frames = wav_file.readframes(frame_count)
+        frames = _read_all_frames(wav_file)
+        frame_width = sample_width * channel_count
+        frame_count = len(frames) // frame_width
+        whole_length = frame_count * frame_width
+        frames = frames[:whole_length]
     finally:
         wav_file.close()
     clip = WavClip(
@@ -43,6 +46,16 @@ def read_wav_clip(wav_bytes):
         frames=frames,
     )
     return clip
+
+
+def _read_all_frames(wav_file):
+    piece_list = []
+    piece = wav_file.readframes(4096)
+    while len(piece) > 0:
+        piece_list.append(piece)
+        piece = wav_file.readframes(4096)
+    frames = b"".join(piece_list)
+    return frames
 
 
 def encode_wav(*, frames, channel_count, sample_width, sample_rate):

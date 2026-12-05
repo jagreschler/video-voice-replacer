@@ -4,6 +4,7 @@ EVENT_TRANSCRIPT_SAVED = "transcript_saved"
 EVENT_SPEECH_SYNTHESIZED = "speech_synthesized"
 EVENT_VIDEO_AUDIO_REPLACED = "video_audio_replaced"
 EVENT_VOICE_SEPARATED = "voice_separated"
+EVENT_VOICES_LISTED = "voices_listed"
 
 
 class EventBus:

@@ -1,13 +1,13 @@
 from tests.audio_probe import peak, read_samples
+from tests.mock_voice_factory import MockVoiceFactory
 from video_voice_replacer.cli import main
-from video_voice_replacer.mock_speech_client import MockSpeechClient
 
 
 def test_speak_missing_key_exits_without_a_prompt(tmp_path, monkeypatch, capsys):
     monkeypatch.delenv("XAI_API_KEY", raising=False)
     prompted = []
 
-    def confirmer(*, character_count, estimated_dollars):
+    def confirmer(*, voice_id, character_count, estimated_dollars):
         prompted.append(character_count)
         return True
 
@@ -63,7 +63,7 @@ def test_speak_cancel_exits_zero(tmp_path, monkeypatch, capsys):
 
     exit_code = main(
         ["speak", str(transcript_path), str(output_path)],
-        build_speech_client=_MockVoiceFactory(),
+        build_speech_client=MockVoiceFactory(),
     )
 
     captured = capsys.readouterr()
@@ -91,7 +91,7 @@ def test_speak_yes_skips_the_question(tmp_path, monkeypatch, capsys):
 
     exit_code = main(
         ["speak", str(transcript_path), str(output_path), "--yes"],
-        build_speech_client=_MockVoiceFactory(),
+        build_speech_client=MockVoiceFactory(),
     )
 
     captured = capsys.readouterr()
@@ -128,11 +128,3 @@ def test_mock_voice_speaks_without_a_key_or_a_prompt(tmp_path, monkeypatch, caps
     assert "dry run" in captured.out.lower()
     samples = read_samples(output_path)[0]
     assert peak(samples) > 3000
-
-
-class _MockVoiceFactory:
-    def __init__(self, *, duration_seconds=0.01):
-        self.duration_seconds = duration_seconds
-
-    def call(self):
-        return MockSpeechClient(duration_seconds=self.duration_seconds)

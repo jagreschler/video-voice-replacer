@@ -16,17 +16,20 @@ class SpeakTranscript:
         event_bus,
         speech_client,
         confirmer,
+        voice_id,
     ):
         self.transcript_path = str(transcript_path)
         self.output_path = str(output_path)
         self.event_bus = event_bus
         self.speech_client = speech_client
         self.confirmer = confirmer
+        self.voice_id = voice_id
 
     def call(self):
         segments = read_transcript(self.transcript_path)
         cost = estimate_speech_cost(segments)
         confirmed = self.confirmer(
+            voice_id=self.voice_id,
             character_count=cost.character_count,
             estimated_dollars=cost.estimated_dollars,
         )

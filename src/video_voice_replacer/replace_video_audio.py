@@ -47,21 +47,21 @@ class ReplaceVideoAudio:
             "The output path is the same as the input video: "
             f"{self.video_path}"
         )
-        self._require_output_differs_from(self.video_path, video_message)
+        self._require_output_is_not_same_file_as(self.video_path, video_message)
         voice_message = (
             "The output path is the same as the new voice audio: "
             f"{self.audio_path}"
         )
-        self._require_output_differs_from(self.audio_path, voice_message)
+        self._require_output_is_not_same_file_as(self.audio_path, voice_message)
         if self.background_path is None:
             return
         background_message = (
             "The output path is the same as the background audio: "
             f"{self.background_path}"
         )
-        self._require_output_differs_from(self.background_path, background_message)
+        self._require_output_is_not_same_file_as(self.background_path, background_message)
 
-    def _require_output_differs_from(self, input_path, message):
+    def _require_output_is_not_same_file_as(self, input_path, message):
         input_file = Path(input_path)
         output_file = Path(self.output_path)
         same_path = input_file.resolve() == output_file.resolve()

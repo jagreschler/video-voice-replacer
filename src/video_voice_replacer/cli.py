@@ -5,6 +5,7 @@ from video_voice_replacer.errors import (
     AudioUnreadable,
     MissingFfmpeg,
     NoAudioTrack,
+    TranscriptionFailed,
     VideoUnreadable,
 )
 from video_voice_replacer.events import EventBus
@@ -73,7 +74,7 @@ def _run_transcribe_speech(audio_path, output_path):
     )
     try:
         command.call()
-    except AudioUnreadable as error:
+    except (AudioUnreadable, TranscriptionFailed) as error:
         print(error, file=sys.stderr)
         return 1
     return 0

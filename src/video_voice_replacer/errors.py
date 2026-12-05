@@ -12,3 +12,7 @@ class VideoUnreadable(Exception):
 
 class AudioUnreadable(Exception):
     pass
+
+
+class TranscriptionFailed(Exception):
+    pass

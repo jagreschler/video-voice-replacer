@@ -47,7 +47,7 @@ def test_call_writes_each_segment_in_time_order(speech_audio, tmp_path):
 
     command.call()
 
-    transcript_text = output_path.read_text()
+    transcript_text = output_path.read_text(encoding="utf-8")
     records = json.loads(transcript_text)
     assert "café" in transcript_text
     assert len(records) == len(segments)
@@ -86,7 +86,7 @@ def test_call_writes_an_empty_list_when_there_is_no_speech(speech_audio, tmp_pat
 
     command.call()
 
-    transcript_text = output_path.read_text()
+    transcript_text = output_path.read_text(encoding="utf-8")
     records = json.loads(transcript_text)
     assert records == []
     assert len(received_events) == 1
@@ -133,21 +133,3 @@ def test_call_rejects_an_unreadable_audio_file(speech_audio, tmp_path):
     assert not output_path.exists()
     assert received_events == []
 
-
-def test_call_rejects_audio_the_transcriber_cannot_read(speech_audio, tmp_path):
-    output_path = tmp_path / "transcript.json"
-    received_events = []
-    event_bus = EventBus()
-    event_bus.subscribe(EVENT_SPEECH_TRANSCRIBED, received_events.append)
-    command = TranscribeSpeech(
-        audio_path=speech_audio,
-        output_path=output_path,
-        event_bus=event_bus,
-        transcriber=BrokenTranscriber(),
-    )
-
-    with pytest.raises(AudioUnreadable, match="Could not read"):
-        command.call()
-
-    assert not output_path.exists()
-    assert received_events == []

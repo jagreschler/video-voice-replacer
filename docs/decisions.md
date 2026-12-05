@@ -54,8 +54,10 @@ Tests never construct a real `WhisperModel`. `tests/conftest.py` sets `HF_HUB_OF
 
 ### The transcriber is injected
 
-`TranscribeSpeech` takes `transcriber` as a keyword argument, the same way it takes `event_bus`. The CLI builds a `WhisperTranscriber` and passes it in. Tests pass an object with a `transcribe` method that returns prepared segments. The command then has one job: refuse a missing or unreadable audio file, write every segment to JSON in time order, and publish `EVENT_SPEECH_TRANSCRIBED` on the bus it was given. The command does not choose a speech engine, and the tests do not need the model.
+`TranscribeSpeech` takes `transcriber` as a keyword argument, the same way it takes `event_bus`. The CLI builds a `WhisperTranscriber` and passes it in. Tests pass an object with a `transcribe` method that returns prepared segments. The command writes every segment to JSON in time order, then publishes `EVENT_SPEECH_TRANSCRIBED` on the bus it was given. The command does not choose a speech engine, and the tests do not need the model.
+
+A missing file, a file that cannot be opened, and audio PyAV rejects as invalid data all say "Could not read this audio file" (a missing file says it does not exist). Those are cases where there is no audio to transcribe. Any other failure, such as a model download, running out of memory, or a bug, raises `TranscriptionFailed`. The message is `Could not transcribe <path>: <reason>`. The CLI prints that message and exits 1. It does not describe those failures as a bad audio file.
 
 ### The transcript file
 
-The file is a JSON list. Each item has `start`, `end`, and `text`. An audio file with no speech still writes `[]`, and the event is still published, because "nothing was said" is a finished transcript.
+The file is a JSON list, written as UTF-8. Each item has `start`, `end`, and `text`. An audio file with no speech still writes `[]`, and the event is still published, because "nothing was said" is a finished transcript.

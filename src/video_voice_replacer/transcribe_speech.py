@@ -1,7 +1,9 @@
 import json
 from pathlib import Path
 
-from video_voice_replacer.errors import AudioUnreadable
+import av
+
+from video_voice_replacer.errors import AudioUnreadable, TranscriptionFailed
 from video_voice_replacer.events import EVENT_SPEECH_TRANSCRIBED
 
 
@@ -40,9 +42,13 @@ class TranscribeSpeech:
     def _read_segments(self):
         try:
             segments = self.transcriber.transcribe(self.audio_path)
-        except Exception as error:
+        except av.error.InvalidDataError as error:
             raise AudioUnreadable(
                 f"Could not read this audio file: {self.audio_path}"
+            ) from error
+        except Exception as error:
+            raise TranscriptionFailed(
+                f"Could not transcribe {self.audio_path}: {error}"
             ) from error
         return segments
 
@@ -58,7 +64,7 @@ class TranscribeSpeech:
         transcript_text = json.dumps(records, indent=2, ensure_ascii=False)
         transcript_text = transcript_text + "\n"
         output_file = Path(self.output_path)
-        output_file.write_text(transcript_text)
+        output_file.write_text(transcript_text, encoding="utf-8")
 
 
 def _segment_time(segment):

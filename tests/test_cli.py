@@ -11,6 +11,7 @@ import sys
 from video_voice_replacer.cli import main
 main(["extract-audio", sys.argv[1], sys.argv[3]])
 main(["transcribe", sys.argv[2], sys.argv[3]])
+main(["replace-audio", sys.argv[1], sys.argv[2], "-o", sys.argv[3]])
 if "tkinter" in sys.modules:
     raise SystemExit("tkinter was imported")
 """

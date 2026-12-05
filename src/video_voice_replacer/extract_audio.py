@@ -1,10 +1,10 @@
-import subprocess
-from pathlib import Path
-
-from video_voice_replacer.errors import MissingFfmpeg, NoAudioTrack, VideoUnreadable
+from video_voice_replacer.errors import NoAudioTrack, VideoUnreadable
 from video_voice_replacer.events import EVENT_AUDIO_EXTRACTED
-
-MISSING_FFMPEG_MESSAGE = "ffmpeg is not installed. Install ffmpeg and try again."
+from video_voice_replacer.ffmpeg_runner import (
+    read_failure_message,
+    remove_partial_output,
+    run_command,
+)
 
 
 class ExtractAudio:
@@ -35,9 +35,13 @@ class ExtractAudio:
             "csv=p=0",
             self.video_path,
         ]
-        result = _run_command(command)
+        result = run_command(command)
         if result.returncode != 0:
-            message = _read_failure_message(self.video_path, result.stderr)
+            message = read_failure_message(
+                self.video_path,
+                result.stderr,
+                prefix="Could not read this video",
+            )
             raise VideoUnreadable(message)
         audio_indexes = result.stdout.strip()
         if audio_indexes == "":
@@ -54,36 +58,12 @@ class ExtractAudio:
             "pcm_s16le",
             self.output_path,
         ]
-        result = _run_command(command)
+        result = run_command(command)
         if result.returncode != 0:
-            _remove_partial_output(self.output_path)
-            message = _read_failure_message(self.video_path, result.stderr)
+            remove_partial_output(self.output_path)
+            message = read_failure_message(
+                self.video_path,
+                result.stderr,
+                prefix="Could not read this video",
+            )
             raise VideoUnreadable(message)
-
-
-def _run_command(command):
-    try:
-        result = subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except FileNotFoundError as error:
-        raise MissingFfmpeg(MISSING_FFMPEG_MESSAGE) from error
-    return result
-
-
-def _read_failure_message(video_path, stderr):
-    stderr_text = stderr.strip()
-    lines = stderr_text.splitlines()
-    if len(lines) == 0:
-        return f"Could not read this video: {video_path}"
-    detail = lines[-1]
-    return f"Could not read this video: {video_path} ({detail})"
-
-
-def _remove_partial_output(output_path):
-    path = Path(output_path)
-    if path.is_file():
-        path.unlink()

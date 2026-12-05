@@ -24,3 +24,11 @@ class TranscriptUnreadable(Exception):
 
 class SpeechFailed(Exception):
     pass
+
+
+class OutputMatchesInput(Exception):
+    pass
+
+
+class AudioReplaceFailed(Exception):
+    pass

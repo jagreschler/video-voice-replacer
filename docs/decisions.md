@@ -149,3 +149,33 @@ The CLI tests were one long `tests/test_cli.py`. Each command's tests now sit in
 Smaller files are easier to open and read. A test file that matches the command file is easier to find.
 
 `encode_wav` has no leading underscore. `wav_timeline.py` imports it, so it is a function of `wav_file.py`, not a helper hidden inside that file. `test_confirm_speech_cost_accepts_only_yes` lives in `tests/test_cost_prompt.py`. It tests `confirm_speech_cost` in `cost_prompt.py`. It is not a test of the speak command.
+
+## 2026-12-05 — Replace the video audio
+
+### Copy the picture
+
+`ReplaceVideoAudio` writes a new MP4. The picture is copied with `-c:v copy`. A codec is the way the picture or the sound is stored. Copying keeps the original video codec and the original frames. Encoding the picture again would take longer and change the pixels.
+
+### AAC for the new voice
+
+The new voice arrives as a WAV file. WAV is uncompressed audio, which is a useful format while the voice is still being built. A video file people can play usually stores its sound as AAC. AAC is a compressed audio codec. This step encodes the WAV to AAC with `-c:a aac`.
+
+`-map 0:v:0` selects the picture from the original video. `-map 1:a:0` selects the sound from the new WAV. Muxing means putting those two streams into one file. The original sound is left out of that file.
+
+### The whole picture stays
+
+The new voice can be shorter than the video. The output still holds every frame of the picture. FFmpeg's `-shortest` flag ends the file when the shorter input ends, which would drop the rest of the picture, so this command leaves that flag off. The copied video stream runs to its original end. When the voice ends first, the later frames simply have no new audio.
+
+### A different output file
+
+The command refuses when the output path is the input video. The check treats two spellings of one path, a symlink to the input, and a hard link to the input as the same file. The input bytes stay as they were. FFmpeg starts only after that check. `-y` lets a later run replace a different output file.
+
+### Failures
+
+A missing `ffmpeg` program raises `MissingFfmpeg`. A missing video or a missing voice says that file does not exist. Any other FFmpeg failure raises `AudioReplaceFailed` and includes FFmpeg's own last line. A half-written output file is removed. `EVENT_VIDEO_AUDIO_REPLACED` is published only after the new file is written. The functions that start FFmpeg and build that message live in `ffmpeg_runner.py`.
+
+## 2026-12-05 — Shared FFmpeg runner
+
+Starting FFmpeg first lived inside `extract_audio.py`. The replace step then had to import that module just to run the same program, and both files kept their own copy of the failure sentence and the half-written-file cleanup. `run_command`, `read_failure_message`, and `remove_partial_output` now live in `ffmpeg_runner.py`. Extract and replace import them from there. Neither command imports the other.
+
+`read_failure_message` takes `prefix` as a keyword argument. Extract passes `Could not read this video`. Replace passes `Could not replace the audio in this video`. The rest of the sentence is the file path, plus FFmpeg's last line when FFmpeg printed one. The words a person sees stay the same. The function names have no leading underscore because other modules import them.

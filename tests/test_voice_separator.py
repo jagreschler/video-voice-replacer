@@ -1,11 +1,12 @@
 import os
+import subprocess
 
 import pytest
 import torch
 
 from demucs.api import LoadAudioError
-from tests.audio_probe import peak, read_samples
-from tests.media_probe import measure_duration
+from tests.audio_probe import peak, read_float_samples
+from tests.media_probe import measure_duration, stream_codec_name
 from video_voice_replacer.errors import AudioUnreadable, MissingFfmpeg
 from video_voice_replacer.voice_separator import VoiceSeparator
 
@@ -32,6 +33,7 @@ class FakeSeparator:
 
 
 def test_separate_keeps_the_voice_out_of_the_background(monkeypatch, tmp_path):
+    monkeypatch.setattr(torch.backends.mps, "is_available", lambda: False)
     vocals = torch.full((2, 1600), 0.4)
     silence = torch.zeros(2, 1600)
     fake = FakeSeparator(
@@ -73,8 +75,8 @@ def test_separate_keeps_the_voice_out_of_the_background(monkeypatch, tmp_path):
     background_path = tmp_path / "background.wav"
     voice_path.write_bytes(stems.voice_wav)
     background_path.write_bytes(stems.background_wav)
-    voice_samples, voice_rate = read_samples(voice_path)
-    background_samples, background_rate = read_samples(background_path)
+    voice_samples, voice_rate = read_float_samples(voice_path)
+    background_samples, background_rate = read_float_samples(background_path)
     assert fake.model == "htdemucs"
     assert fake.device == "cpu"
     assert fake.tracks == [audio_path]
@@ -115,10 +117,49 @@ def test_separate_puts_the_other_stems_in_the_background(monkeypatch, tmp_path):
     background_path = tmp_path / "background.wav"
     voice_path.write_bytes(stems.voice_wav)
     background_path.write_bytes(stems.background_wav)
-    voice_samples, _voice_rate = read_samples(voice_path)
-    background_samples, _background_rate = read_samples(background_path)
+    voice_samples, _voice_rate = read_float_samples(voice_path)
+    background_samples, _background_rate = read_float_samples(background_path)
     assert peak(voice_samples) == 0
     assert peak(background_samples) > 0
+
+
+def test_separate_keeps_a_loud_stem_at_the_same_level(monkeypatch, tmp_path):
+    loud = torch.full((2, 1600), 1.5)
+    silence = torch.zeros(2, 1600)
+    fake = FakeSeparator(
+        model="htdemucs",
+        device="cpu",
+        shifts=1,
+        split=True,
+        overlap=0.25,
+        progress=False,
+    )
+    fake.sources = {
+        "drums": loud,
+        "bass": silence,
+        "other": silence.clone(),
+        "vocals": silence.clone(),
+    }
+    monkeypatch.setattr("demucs.api.Separator", lambda **kwargs: fake)
+    audio_path = tmp_path / "mix.wav"
+    audio_path.write_bytes(b"RIFF")
+    separator = VoiceSeparator()
+
+    stems = separator.separate(audio_path)
+
+    background_path = tmp_path / "background.wav"
+    background_path.write_bytes(stems.background_wav)
+    samples, sample_rate = read_float_samples(background_path)
+    assert sample_rate == 16000
+    assert stream_codec_name(background_path, "a") == "pcm_f32le"
+    assert measure_duration(background_path) > 0
+    assert peak(samples) == pytest.approx(1.5)
+    decode = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(background_path), "-f", "null", "-"],
+        capture_output=True,
+        text=True,
+    )
+    assert decode.returncode == 0, decode.stderr
 
 
 def test_separate_reports_audio_demucs_cannot_read(monkeypatch, tmp_path):

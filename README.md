@@ -42,7 +42,9 @@ video-voice-replacer extract-audio input.mp4 output.wav
 video-voice-replacer separate-voice input.wav --voice voice.wav --background background.wav
 ```
 
-`voice.wav` is the speech from `input.wav`. `background.wav` is everything else: music, noise, and any sound that is not the voice. Both files are written, or neither is. If the audio file is missing or cannot be read, or the two output paths are the same file, or an output path is the input file, the command prints a short error and exits with status 1. Nothing is left half-written.
+`voice.wav` is the speech from `input.wav`. `background.wav` is everything else: music, noise, and any sound that is not the voice. Both files are 32-bit float WAVs, so a loud background keeps its level instead of being turned down. FFmpeg can read them. Both files are written, or neither is. If the audio file is missing or cannot be read, or the two output paths are the same file, or an output path is the input file, the command prints a short error and exits with status 1. Nothing is left half-written.
+
+On a Mac with Apple's GPU, separation runs there. If that fails, it runs once on the CPU. Other computers use the CPU.
 
 The first run downloads the Demucs `htdemucs` model (free, on this computer, no API key, about 80 MB). Later runs reuse it. The tests use a fake separator, so they do not download it.
 

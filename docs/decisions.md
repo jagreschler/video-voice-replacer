@@ -212,7 +212,19 @@ The finished video has to keep the original background (music, noise, other peop
 
 The command only wants two files. That is the same choice as Demucs's `--two-stems=vocals` with the default "add" method: the voice file is the vocals stem, and the background file is drums plus bass plus other. Four files would have to be added back together before the new voice could sit on the background. Doing that add here means the next step has one background WAV.
 
-The separator runs on the CPU (`device="cpu"`), same as Whisper, so this step does not need a graphics card. It does not print Demucs's progress bar. The first run downloads the `htdemucs` weights from the Hugging Face repo `adefossez/HTDemucs`. That file (`955717e8.safetensors`) is about 80 MB. Installing Demucs also installs PyTorch, and that wheel is the large download (on the order of a gigabyte). The weights are a separate download the first time `separate-voice` actually runs.
+The separator does not print Demucs's progress bar. The first run downloads the `htdemucs` weights from the Hugging Face repo `adefossez/HTDemucs`. That file (`955717e8.safetensors`) is about 80 MB. Installing Demucs also installs PyTorch, and that wheel is the large download (on the order of a gigabyte). The weights are a separate download the first time `separate-voice` actually runs.
+
+### Float WAVs keep the original loudness
+
+Demucs's `save_audio` defaults to 16-bit PCM and `clip="rescale"`. Rescale divides the whole stem down when any sample peaks over full scale. The background is the sum of drums, bass, and other, so that sum often peaks over 1.0, and the saved background would be quieter than the mix it came from.
+
+`save_audio(..., as_float=True, bits_per_sample=32, clip="none")` turns off that rescale, but Demucs 4.1 still runs `wav.clamp(-1, 1)` inside its float WAV writer. A sample of 1.5 would be stored as 1.0. The separator therefore writes the 32-bit float WAV itself: format code 3 (IEEE float), no rescale and no clamp. A stem that peaks at 1.5 is stored as 1.5. FFmpeg reads that file (`pcm_f32le`). `replace-audio` already passes the WAV path to FFmpeg, so the later mix can use these files without a change to that command.
+
+### The device lives in one place
+
+`SeparationDevice.call` returns `mps` when `torch.backends.mps.is_available()` is true, and `cpu` otherwise. MPS is the GPU on Apple Silicon. A Linux machine, and a Mac without that GPU, stays on the CPU. `VoiceSeparator` takes `separation_device` as an optional keyword and asks it once. Tests pass their own object, so they do not look at the real machine.
+
+If separation on `mps` raises, the command tries the same file once on `cpu`. A failure that already happened on `cpu` is not tried again. The check for the GPU is only inside `SeparationDevice`. The separator does not read environment variables to pick a device.
 
 ### The separator is injected
 

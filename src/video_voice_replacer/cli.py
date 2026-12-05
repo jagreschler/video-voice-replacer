@@ -92,6 +92,11 @@ def _build_parser():
         required=True,
         help="Where to write the new video.",
     )
+    replace_parser.add_argument(
+        "--background",
+        dest="background_path",
+        help="Mix this background WAV under the new voice.",
+    )
     return parser
 
 

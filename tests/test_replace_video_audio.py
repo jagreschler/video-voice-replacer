@@ -1,6 +1,4 @@
-import os
 import subprocess
-from pathlib import Path
 
 import pytest
 
@@ -9,15 +7,9 @@ from tests.media_probe import (
     measure_duration,
     stream_codec_name,
     stream_duration,
+    video_stream_md5,
 )
-from tests.sample_videos import run_ffmpeg
-from video_voice_replacer.errors import (
-    AudioReplaceFailed,
-    AudioUnreadable,
-    MissingFfmpeg,
-    OutputMatchesInput,
-    VideoUnreadable,
-)
+from tests.sample_videos import write_tone
 from video_voice_replacer.events import EVENT_VIDEO_AUDIO_REPLACED, EventBus
 from video_voice_replacer.replace_video_audio import ReplaceVideoAudio
 
@@ -34,7 +26,7 @@ class _Replacement:
 @pytest.fixture
 def replacement(talking_video, tmp_path):
     voice_path = tmp_path / "voice.wav"
-    _write_tone(voice_path, frequency=880, seconds=0.3)
+    write_tone(voice_path, frequency=880, seconds=0.3)
     output_path = tmp_path / "replaced.mp4"
     original_bytes = talking_video.read_bytes()
     received_events = []
@@ -65,7 +57,7 @@ def test_call_copies_the_picture_unchanged(replacement):
     assert output_path.is_file()
     assert count_streams(output_path, "v") == 1
     assert output_codec == input_codec
-    assert _video_stream_md5(output_path) == _video_stream_md5(video_path)
+    assert video_stream_md5(output_path) == video_stream_md5(video_path)
 
 
 def test_call_keeps_the_full_video_when_the_voice_is_shorter(replacement):
@@ -100,163 +92,7 @@ def test_call_publishes_video_audio_replaced(replacement):
     assert event_details["video_path"] == str(replacement.video_path)
     assert event_details["audio_path"] == str(replacement.voice_path)
     assert event_details["output_path"] == str(replacement.output_path)
-
-
-def test_call_refuses_to_overwrite_the_input_video(talking_video, tmp_path, monkeypatch):
-    voice_path = tmp_path / "voice.wav"
-    _write_tone(voice_path, frequency=880, seconds=0.3)
-    original_bytes = talking_video.read_bytes()
-    link_path = tmp_path / "alias.mp4"
-    link_path.symlink_to(talking_video)
-    hard_link_path = tmp_path / "hard.mp4"
-    os.link(talking_video, hard_link_path)
-    monkeypatch.chdir(tmp_path)
-    video_path = Path(talking_video.name)
-    output_paths = [
-        video_path,
-        talking_video.resolve(),
-        link_path,
-        hard_link_path,
-    ]
-
-    for output_path in output_paths:
-        received_events = []
-        event_bus = EventBus()
-        event_bus.subscribe(EVENT_VIDEO_AUDIO_REPLACED, received_events.append)
-        command = ReplaceVideoAudio(
-            video_path=video_path,
-            audio_path=voice_path,
-            output_path=output_path,
-            event_bus=event_bus,
-        )
-        with pytest.raises(OutputMatchesInput, match="same as the input"):
-            command.call()
-        assert received_events == []
-
-    assert talking_video.read_bytes() == original_bytes
-    assert hard_link_path.read_bytes() == original_bytes
-
-
-def test_call_raises_when_the_video_is_missing(tmp_path):
-    video_path = tmp_path / "missing.mp4"
-    voice_path = tmp_path / "voice.wav"
-    _write_tone(voice_path, frequency=880, seconds=0.3)
-    output_path = tmp_path / "replaced.mp4"
-    received_events = []
-    event_bus = EventBus()
-    event_bus.subscribe(EVENT_VIDEO_AUDIO_REPLACED, received_events.append)
-    command = ReplaceVideoAudio(
-        video_path=video_path,
-        audio_path=voice_path,
-        output_path=output_path,
-        event_bus=event_bus,
-    )
-
-    with pytest.raises(VideoUnreadable, match="does not exist"):
-        command.call()
-
-    assert not output_path.exists()
-    assert received_events == []
-
-
-def test_call_raises_when_the_voice_is_missing(talking_video, tmp_path):
-    voice_path = tmp_path / "missing.wav"
-    output_path = tmp_path / "replaced.mp4"
-    original_bytes = talking_video.read_bytes()
-    received_events = []
-    event_bus = EventBus()
-    event_bus.subscribe(EVENT_VIDEO_AUDIO_REPLACED, received_events.append)
-    command = ReplaceVideoAudio(
-        video_path=talking_video,
-        audio_path=voice_path,
-        output_path=output_path,
-        event_bus=event_bus,
-    )
-
-    with pytest.raises(AudioUnreadable, match="does not exist"):
-        command.call()
-
-    assert not output_path.exists()
-    assert talking_video.read_bytes() == original_bytes
-    assert received_events == []
-
-
-def test_call_raises_when_ffmpeg_cannot_read_the_video(tmp_path):
-    video_path = tmp_path / "notes.mp4"
-    video_path.write_text("not a video")
-    voice_path = tmp_path / "voice.wav"
-    _write_tone(voice_path, frequency=880, seconds=0.3)
-    output_path = tmp_path / "replaced.mp4"
-    received_events = []
-    event_bus = EventBus()
-    event_bus.subscribe(EVENT_VIDEO_AUDIO_REPLACED, received_events.append)
-    command = ReplaceVideoAudio(
-        video_path=video_path,
-        audio_path=voice_path,
-        output_path=output_path,
-        event_bus=event_bus,
-    )
-
-    with pytest.raises(AudioReplaceFailed, match="Could not replace"):
-        command.call()
-
-    assert not output_path.exists()
-    assert received_events == []
-
-
-def test_call_raises_when_ffmpeg_is_missing(talking_video, tmp_path, monkeypatch):
-    voice_path = tmp_path / "voice.wav"
-    _write_tone(voice_path, frequency=880, seconds=0.3)
-    output_path = tmp_path / "replaced.mp4"
-    empty_directory = tmp_path / "empty-bin"
-    empty_directory.mkdir()
-    monkeypatch.setenv("PATH", str(empty_directory))
-    command = ReplaceVideoAudio(
-        video_path=talking_video,
-        audio_path=voice_path,
-        output_path=output_path,
-        event_bus=EventBus(),
-    )
-
-    with pytest.raises(MissingFfmpeg, match="ffmpeg"):
-        command.call()
-
-    assert not output_path.exists()
-
-
-def _write_tone(path, frequency, seconds):
-    run_ffmpeg(
-        [
-            "-f",
-            "lavfi",
-            "-i",
-            f"sine=frequency={frequency}:sample_rate=16000",
-            "-t",
-            str(seconds),
-            "-c:a",
-            "pcm_s16le",
-            str(path),
-        ]
-    )
-
-
-def _video_stream_md5(path):
-    command = [
-        "ffmpeg",
-        "-v",
-        "error",
-        "-i",
-        str(path),
-        "-map",
-        "0:v:0",
-        "-c",
-        "copy",
-        "-f",
-        "md5",
-        "-",
-    ]
-    completed = subprocess.run(command, capture_output=True, text=True, check=True)
-    return completed.stdout.strip()
+    assert "background_path" not in event_details
 
 
 def _mean_volume_near(path, frequency):

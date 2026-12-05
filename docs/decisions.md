@@ -239,3 +239,29 @@ Demucs is imported inside `VoiceSeparator`, and the CLI imports that class only 
 ### Tests do not download the weights
 
 `tests/conftest.py` sets `HF_HUB_OFFLINE` for every test, which blocks the Hugging Face download. The separator tests replace `demucs.api.Separator` with a fake that returns tensors, so they never construct the real model. A test that runs real `htdemucs` is skipped unless `RUN_REAL_DEMUCS=1`. CI does not set that, so CI does not download the weights.
+
+## 2026-12-05 — Mix the background under the new voice
+
+`replace-audio` takes an optional `--background background.wav`. That file is the one `separate-voice` wrote: everything except the old voice. The command mixes it with the new voice and puts that one track in the copy of the video. The picture is still copied. The mix is encoded as AAC. Without `--background`, the command still replaces the whole sound track with the new voice alone.
+
+### normalize=0
+
+FFmpeg's `amix` filter mixes the two sounds. By default it divides each input by the number of inputs. Two inputs means each one is cut in half, so the background would come out about 6 dB quieter than the file `separate-voice` saved. That file is a 32-bit float WAV so the background can keep its original loudness. `amix=inputs=2:normalize=0` turns the division off. Each input keeps the level it already has.
+
+`dropout_transition=0` turns off the two-second volume ramp `amix` otherwise uses when one input ends. The new voice is often shorter than the background. With the ramp left on, the background level would move as the voice ended. With it off, the background stays flat for the whole mix.
+
+### The background picks the length and the format
+
+The background is the first input to `amix`, and `duration=first` ends the mix when that input ends. `separate-voice` writes the background as long as the original audio, which is the length of the picture. The new voice may be shorter. The mix still lasts as long as the background, so the soundtrack lasts as long as the video. If a spoken line ran long and the new voice is longer than the background, the mix still stops with the background. The file does not grow past the picture.
+
+The new voice may also use a different sample rate or channel count. The mock voice is 16 kHz mono. A video's background is often 48 kHz stereo. Before the mix, the voice is converted to the background's sample rate and channel layout. The background itself is not resampled, so that conversion does not change its loudness. Some WAV files, including the 32-bit float files from `separate-voice`, do not name a channel layout. FFmpeg then reports the layout as `unknown`. In that case the channel count is used: one channel is mono, and two channels are stereo. More than two channels with no layout is refused, because there is no safe name to convert the voice into. The message is `Only mono or stereo backgrounds are supported`. A file that already names a layout, such as `5.1`, keeps that layout.
+
+### Failures
+
+A missing background file says that file does not exist, and the command exits 1. Nothing is written. The output path cannot be the input video, the new voice file, or the background file. The same path, a symlink, or a hard link all count as the same file. Overwriting the new voice would destroy the audio the command was about to mix in, so that case says `The output path is the same as the new voice audio`. A failed mix deletes a half-written video. `EVENT_VIDEO_AUDIO_REPLACED` includes `background_path` when a background was used. Without one, the event payload is the same three paths as before.
+
+`AudioFormatProbe` reads the sample rate and channel layout with ffprobe and returns an `AudioFormat`. `ReplaceVideoAudio` asks for that format and passes it into `BuildReplaceAudioCommand`. The builder only assembles the FFmpeg argument list. It does not run ffprobe. `ReplaceVideoAudio` still checks the paths, runs that command, and publishes the event.
+
+### Tests grouped by what they check
+
+The replace-audio tests were two long files. The functions moved as they were. `test_replace_video_audio.py` is the voice-only happy path. `test_replace_video_audio_mix.py` is the background mix. `test_replace_video_audio_guards.py` refuses an output that is the input video, the new voice, or the background. `test_replace_video_audio_failures.py` covers a missing or unreadable file and a missing ffmpeg. `test_replace_audio_command.py` writes the video and mixes a background. `test_replace_audio_command_errors.py` is the CLI error reports. `talking_video` and `speech_audio` were already shared from `tests/conftest.py`. The mix fixture and the voice-only fixture stay in the one file that uses them.

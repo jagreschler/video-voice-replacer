@@ -1,8 +1,21 @@
 # video-voice-replacer
 
-Replaces the speech in a video with a new AI voice.
+Replaces the speech in a video with a new AI voice, and keeps the original background (music, noise, other people).
 
-This version copies the audio track out of a video and saves it as a WAV file, splits that WAV into the voice and the background, writes a timed transcript of the speech, opens a window so you can fix the words, speaks those words in a new voice, then puts that voice back into a copy of the video. The split is what a later step will use to keep the original background under the new voice. `replace-audio` still replaces the whole sound track.
+## Pipeline
+
+Run these in order. Each step is described again below.
+
+```bash
+video-voice-replacer extract-audio input.mp4 input.wav
+video-voice-replacer separate-voice input.wav --voice voice.wav --background background.wav
+video-voice-replacer transcribe voice.wav transcript.json
+video-voice-replacer edit transcript.json
+video-voice-replacer speak transcript.json new-voice.wav
+video-voice-replacer replace-audio input.mp4 new-voice.wav -o output.mp4 --background background.wav
+```
+
+`transcribe` can read `voice.wav` (speech only) or the original `input.wav`. `speak` writes a new voice. `replace-audio --background` mixes that new voice with `background.wav` and puts the mix in a copy of the video. The picture stays as it was.
 
 ## Install
 
@@ -51,8 +64,10 @@ The first run downloads the Demucs `htdemucs` model (free, on this computer, no 
 ## Transcribe speech
 
 ```bash
-video-voice-replacer transcribe input.wav transcript.json
+video-voice-replacer transcribe voice.wav transcript.json
 ```
+
+Pass `voice.wav` from `separate-voice`, or the original WAV from `extract-audio`. `voice.wav` is only the speech, which is the file to transcribe when you also kept a background.
 
 `transcript.json` is a list of segments. Each segment has `start` and `end` in seconds, and `text` for the words spoken in that stretch. If the audio file is missing or cannot be read, the command prints a short error and exits with status 1. If transcription fails for another reason, the message names that reason and the command still exits with status 1.
 
@@ -76,23 +91,23 @@ Set your key in the environment. The CLI reads it and passes it to the xAI clien
 
 ```bash
 export XAI_API_KEY="paste-your-key-here"
-video-voice-replacer speak transcript.json voice.wav
+video-voice-replacer speak transcript.json new-voice.wav
 ```
 
 If `XAI_API_KEY` is missing or blank, the command prints a short error and exits 1. It does not ask the cost question and it does not call xAI.
 
-`voice.wav` places each line at the `start` time from the transcript. The gaps between lines are silence. The file lasts at least until the last segment's `end`. If a line's audio runs past the next line's start, the later line moves forward so no words are cut off, and the command prints a short warning.
+`new-voice.wav` places each line at the `start` time from the transcript. The gaps between lines are silence. The file lasts at least until the last segment's `end`. If a line's audio runs past the next line's start, the later line moves forward so no words are cut off, and the command prints a short warning.
 
 `--mock-voice` is a free dry run. It does not read `XAI_API_KEY`, does not ask the cost question, and does not call xAI. It prints `Free dry run. No speech is sent to xAI.` and writes a stand-in WAV so you can see the timing.
 
 ```bash
-video-voice-replacer speak transcript.json voice.wav --mock-voice
+video-voice-replacer speak transcript.json new-voice.wav --mock-voice
 ```
 
 `--yes` skips the question for scripts. It still prints the character count and the estimated cost, and it still needs `XAI_API_KEY` unless you also pass `--mock-voice`.
 
 ```bash
-video-voice-replacer speak transcript.json voice.wav --yes
+video-voice-replacer speak transcript.json new-voice.wav --yes
 ```
 
 The speech API is [xAI text-to-speech](https://docs.x.ai/developers/model-capabilities/audio/text-to-speech). This command uses the `eve` voice and asks for a WAV file.
@@ -100,10 +115,18 @@ The speech API is [xAI text-to-speech](https://docs.x.ai/developers/model-capabi
 ## Replace audio
 
 ```bash
-video-voice-replacer replace-audio input.mp4 voice.wav -o output.mp4
+video-voice-replacer replace-audio input.mp4 new-voice.wav -o output.mp4 --background background.wav
 ```
 
-`output.mp4` keeps the picture from `input.mp4` and uses the sound from `voice.wav`. The picture is copied as-is. The voice is encoded as AAC audio, which is the compressed sound most video players expect inside an MP4 file. If `voice.wav` is shorter than the video, the rest of the picture stays. If `-o` points at the input video, the command prints an error and exits with status 1, and the input file is left unchanged. A missing file or an FFmpeg failure does the same: a short error on the screen and status 1.
+`output.mp4` keeps the picture from `input.mp4`. The sound is `new-voice.wav` mixed with `background.wav` (the file from `separate-voice`). The picture is copied as-is. The mix is encoded as AAC audio, which is the compressed sound most video players expect inside an MP4 file. The background keeps its original loudness. The mix lasts as long as the background, so a shorter new voice does not cut the rest of the picture's sound. If the new voice runs past the end of the background, the mix still stops there.
+
+Without `--background`, the command replaces the whole sound track with the new voice alone:
+
+```bash
+video-voice-replacer replace-audio input.mp4 new-voice.wav -o output.mp4
+```
+
+If `-o` points at the input video, the new voice file, or the background file, the command prints an error and exits with status 1, and that file is left unchanged. A missing file or an FFmpeg failure does the same: a short error on the screen and status 1. Nothing is left half-written.
 
 ## Tests
 

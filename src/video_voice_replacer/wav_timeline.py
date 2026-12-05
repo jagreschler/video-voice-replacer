@@ -1,25 +1,6 @@
-import io
-import wave
-
 from video_voice_replacer.errors import SpeechFailed
 from video_voice_replacer.time_label import format_time_label
-
-
-class WavClip:
-    def __init__(
-        self,
-        *,
-        channel_count,
-        sample_width,
-        sample_rate,
-        frame_count,
-        frames,
-    ):
-        self.channel_count = channel_count
-        self.sample_width = sample_width
-        self.sample_rate = sample_rate
-        self.frame_count = frame_count
-        self.frames = frames
+from video_voice_replacer.wav_file import encode_wav
 
 
 class LineShift:
@@ -34,33 +15,9 @@ class WavTimeline:
         self.shifts = shifts
 
 
-def read_wav_clip(wav_bytes):
-    buffer = io.BytesIO(wav_bytes)
-    try:
-        wav_file = wave.open(buffer, "rb")
-    except wave.Error as error:
-        raise SpeechFailed("Could not read the speech audio.") from error
-    try:
-        channel_count = wav_file.getnchannels()
-        sample_width = wav_file.getsampwidth()
-        sample_rate = wav_file.getframerate()
-        frame_count = wav_file.getnframes()
-        frames = wav_file.readframes(frame_count)
-    finally:
-        wav_file.close()
-    clip = WavClip(
-        channel_count=channel_count,
-        sample_width=sample_width,
-        sample_rate=sample_rate,
-        frame_count=frame_count,
-        frames=frames,
-    )
-    return clip
-
-
 def build_wav_timeline(segments, clips):
     if len(clips) == 0:
-        wav_bytes = _encode_wav(
+        wav_bytes = encode_wav(
             frames=b"",
             channel_count=1,
             sample_width=2,
@@ -102,7 +59,7 @@ def build_wav_timeline(segments, clips):
         offset = start_frame * frame_width
         end = offset + len(frames)
         timeline_bytes[offset:end] = frames
-    wav_bytes = _encode_wav(
+    wav_bytes = encode_wav(
         frames=bytes(timeline_bytes),
         channel_count=first_clip.channel_count,
         sample_width=first_clip.sample_width,
@@ -126,17 +83,3 @@ def _require_same_format(clip, first_clip):
     if same_channels and same_width and same_rate:
         return
     raise SpeechFailed("Could not line up the speech audio.")
-
-
-def _encode_wav(*, frames, channel_count, sample_width, sample_rate):
-    buffer = io.BytesIO()
-    wav_file = wave.open(buffer, "wb")
-    try:
-        wav_file.setnchannels(channel_count)
-        wav_file.setsampwidth(sample_width)
-        wav_file.setframerate(sample_rate)
-        wav_file.writeframes(frames)
-    finally:
-        wav_file.close()
-    wav_bytes = buffer.getvalue()
-    return wav_bytes

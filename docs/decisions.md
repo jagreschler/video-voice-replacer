@@ -88,8 +88,54 @@ The GUI tests build the window under a display. One edits an entry, clicks Save,
 
 ### Tkinter loads only for edit
 
-`cli.py` does not import the editor when the program starts. `extract-audio` and `transcribe` never load Tkinter, so those commands still run when the window pieces are missing. The import is inside `_run_edit_transcript`, after the transcript has been read. A bad file still prints an error and exits 1, and it does not load Tkinter.
+`cli.py` does not import the editor when the program starts. `extract-audio` and `transcribe` never load Tkinter, so those commands still run when the window pieces are missing. The import is inside `run_edit` in `edit_command.py`, after the transcript has been read. A bad file still prints an error and exits 1, and it does not load Tkinter.
 
 ### A failed save stays on screen
 
 `SaveTranscript` lets `OSError` through when the folder is missing or the file cannot be written, and it does not publish `EVENT_TRANSCRIPT_SAVED`. `TranscriptEditor.save` catches only that error and sets the status label to `Could not save: <reason>`. Any other error is still a bug and is not hidden. Editing a field after a successful save clears the "Saved" label.
+
+## 2026-12-04 — Speak transcript
+
+### A cost prompt before every paid call
+
+xAI charges for text-to-speech by the character. The price on the [pricing page](https://docs.x.ai/developers/models/text-to-speech) is $15 per 1,000,000 characters. That rate lives in one place: `DOLLARS_PER_MILLION_CHARACTERS` in `speech_cost.py`. `estimate_speech_cost` adds up `len` of every segment's text and multiplies. Python's `len` counts characters, which is the same unit xAI bills.
+
+`SpeakTranscript` asks a `confirmer` before it synthesizes anything. The CLI confirmer prints the character count and the estimated dollars, then asks `Continue? [y/N]`. `y` and `yes` (any capitalization, surrounding spaces ignored) continue. Anything else returns false. The command then writes nothing, publishes nothing, and the CLI prints `Cancelled.` and exits 0. Tests pass their own confirmer, so they never read stdin. `--yes` uses a confirmer that records the same cost lines and returns true, for scripts that should not stop and wait.
+
+The CLI reads `XAI_API_KEY` with `os.environ.get` and passes that raw value into `BuildSpeechClient`. Only that command strips the key and rejects a missing or blank one. The error is printed and the program exits 1 before the cost prompt. `SpeakTranscript` never reads environment variables.
+
+### The xAI adapter is the only HTTP
+
+`XaiSpeechClient.synthesize(text)` is the only code that talks to xAI. It POSTs JSON to `https://api.x.ai/v1/tts`, documented at [Text to Speech](https://docs.x.ai/developers/model-capabilities/audio/text-to-speech). The body sends the segment text, `voice_id` `eve` (the documented default voice), `language` `en`, and `output_format` with codec `wav` at 24000 Hz. Wav is the lossless format the docs recommend when you are going to edit the audio. 24000 Hz is the rate they recommend for most speech. The response body is the raw WAV bytes.
+
+That endpoint does not take a model name. Speech-to-speech is a different API (`wss://api.x.ai/v1/realtime`) and does name models such as `grok-voice-latest`. This step does not call it.
+
+The official examples use the third-party `requests` package. This project uses `urllib` from the Python standard library instead, so speaking does not add a dependency. HTTP errors and network failures become `SpeechFailed` inside the adapter. A 401 or 403 says the key was rejected. The command and the CLI never import `urllib`.
+
+### Silence fills the gaps
+
+Each segment is synthesized on its own, in transcript order. `build_wav_timeline` then builds one WAV. It starts from silence long enough to reach the later of two times: the last segment's `end`, and the end of whatever audio was placed. Each clip is copied in at that segment's `start` time, unless the previous clip is still playing (see the overrun rule below). Samples that no clip covers stay zero, so the pauses between lines are silence. The file is written in one shot. `EVENT_SPEECH_SYNTHESIZED` is published only after that write. If the confirmer says no, the client is never called and the file is never created.
+
+### A long line pushes the next line
+
+A synthesized clip can be longer than the slot in the transcript. Copying the next clip on top of that audio would cut the first line's words off. `build_wav_timeline` never overwrites. If a clip would start before the previous clip ends, it starts immediately after the previous clip instead. The gap that was lost is a `LineShift`: the `start` is the transcript time of the line that ran long, and `seconds` is how far the later line moved. `SpeakTranscript.call` returns that timeline when the file is written, and `None` when the confirmer says no. The CLI stores the result in `timeline` and checks `if timeline is None`. It prints one short warning per shift, for example `Line at 0:05.1 ran long; later lines shifted by 0.8s.` Lines that still fit keep their original start times.
+
+### One clock for the editor and the warning
+
+The editor and the overrun warning both show a time as `0:05.1`. The formatting is `format_time_label` in `time_label.py`. The editor imports Tkinter, so the shared function does not live there. Speaking a transcript does not import Tkinter.
+
+### The command only orchestrates
+
+`SpeakTranscript` reads the transcript, estimates the cost, asks the confirmer, synthesizes each line, asks for a timeline, writes the file, and publishes the event. It does not parse WAV bytes. That work is `wav_timeline.py`: `read_wav_clip` and `build_wav_timeline`. The yes/no cost question is `cost_prompt.py`: `confirm_speech_cost`, `accept_speech_cost`, and `print_speech_cost`. `speak_command.py` reads the API key, picks one of those confirmers, and prints `Cancelled.` or the shift warnings. The same exit path returns 0 once.
+
+### One place chooses the voice client
+
+`BuildSpeechClient` is the only code that decides between `XaiSpeechClient` and `MockSpeechClient`, and the only code that decides a key is missing or blank. `run_speak` builds that command from `mock_voice` and the raw environment value, unless a test passed one into `main`. `main` forwards that factory as an argument. It is not a field stuck onto the parsed command line. Speak is the one command that is not looked up in `COMMAND_RUNNERS`, because that table's runners take only the parsed arguments. The other commands still do. Mock mode does not need a key. Tests pass their own factory into `main`, so they do not replace a module name to swap the client.
+
+`--mock-voice` turns mock mode on for a free dry run. The CLI prints `Free dry run. No speech is sent to xAI.` and uses `accept_free_speech`, which answers yes without printing a cost or asking `Continue?`. Skipping the question is simpler than showing a $0 estimate for audio that is never billed. Without the flag, a missing key still exits 1 before the prompt.
+
+## 2026-12-05 — Thin CLI
+
+Each subcommand's runner lives in its own module next to the domain command: `extract_audio_command.py`, `transcribe_command.py`, `edit_command.py`, and `speak_command.py`. The `_command` name keeps the runner apart from the domain file (`extract_audio.py` is the command class; `extract_audio_command.py` is the CLI function that builds it and prints errors). A `cli_commands` package would be a second folder for four short functions. The package is already one flat list of modules, so these four stay in that list.
+
+`cli.py` keeps `main`, `console_main`, the argparse parser, and the dispatch table. `speak_command.py` also builds the default speech factory and chooses the confirmer, because only speak needs those. `main(arguments=None, *, build_speech_client=None)` is unchanged: a test can still pass a factory in, and `main` hands it to `run_speak`.

@@ -20,3 +20,7 @@ class TranscriptionFailed(Exception):
 
 class TranscriptUnreadable(Exception):
     pass
+
+
+class SpeechFailed(Exception):
+    pass

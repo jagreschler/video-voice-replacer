@@ -1,4 +1,7 @@
+import json
+
 from video_voice_replacer.cli import main
+from video_voice_replacer.transcript_segment import TranscriptSegment
 
 
 def test_extract_audio_writes_the_wav(talking_video, tmp_path):
@@ -30,4 +33,71 @@ def test_extract_audio_reports_a_video_with_no_audio(silent_video, tmp_path, cap
     captured = capsys.readouterr()
     assert exit_code == 1
     assert "no audio" in captured.err
+    assert not output_path.exists()
+
+
+def test_transcribe_writes_the_transcript(speech_audio, tmp_path, monkeypatch):
+    segment = TranscriptSegment(start=0.2, end=0.8, text="hello there")
+
+    class FakeTranscriber:
+        def transcribe(self, audio_path):
+            return [segment]
+
+    monkeypatch.setattr(
+        "video_voice_replacer.cli.WhisperTranscriber",
+        FakeTranscriber,
+    )
+    output_path = tmp_path / "transcript.json"
+
+    exit_code = main(
+        [
+            "transcribe",
+            str(speech_audio),
+            str(output_path),
+        ]
+    )
+
+    transcript_text = output_path.read_text()
+    records = json.loads(transcript_text)
+    assert exit_code == 0
+    assert len(records) == 1
+    record = records[0]
+    assert record["start"] == segment.start
+    assert record["end"] == segment.end
+    assert record["text"] == segment.text
+
+
+def test_transcribe_reports_a_missing_audio_file(tmp_path, capsys):
+    audio_path = tmp_path / "missing.wav"
+    output_path = tmp_path / "transcript.json"
+
+    exit_code = main(
+        [
+            "transcribe",
+            str(audio_path),
+            str(output_path),
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "does not exist" in captured.err
+    assert not output_path.exists()
+
+
+def test_transcribe_reports_an_unreadable_audio_file(speech_audio, tmp_path, capsys):
+    speech_audio.chmod(0)
+    output_path = tmp_path / "transcript.json"
+
+    exit_code = main(
+        [
+            "transcribe",
+            str(speech_audio),
+            str(output_path),
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "Could not read" in captured.err
     assert not output_path.exists()

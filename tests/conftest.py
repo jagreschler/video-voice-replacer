@@ -3,6 +3,11 @@ import pytest
 from tests.sample_videos import run_ffmpeg
 
 
+@pytest.fixture(autouse=True)
+def whisper_stays_offline(monkeypatch):
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+
+
 @pytest.fixture
 def talking_video(tmp_path):
     video_path = tmp_path / "talking.mp4"
@@ -28,6 +33,25 @@ def talking_video(tmp_path):
         ]
     )
     return video_path
+
+
+@pytest.fixture
+def speech_audio(tmp_path):
+    audio_path = tmp_path / "speech.wav"
+    run_ffmpeg(
+        [
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:sample_rate=16000",
+            "-t",
+            "0.3",
+            "-c:a",
+            "pcm_s16le",
+            str(audio_path),
+        ]
+    )
+    return audio_path
 
 
 @pytest.fixture

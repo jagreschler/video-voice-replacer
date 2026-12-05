@@ -96,6 +96,43 @@ A line looks like `eve  Eve`. That is the voice id, two spaces, then the name. T
 
 If `XAI_API_KEY` is missing or blank, the command prints a short error and exits 1. It does not call xAI. If xAI rejects the key, or the network fails, the command prints a short error and exits 1.
 
+## Hear a sample of each voice
+
+`voices` prints the names. This command lets you hear them. It speaks one short sentence in every built-in voice and saves each take as `<voice id>.wav`.
+
+```bash
+export XAI_API_KEY="paste-your-key-here"
+video-voice-replacer sample-voices
+```
+
+The files go in a `voice-samples` folder inside `video-voice-replacer` in your home directory. The folder is created if it is missing. `--out-dir` writes them somewhere else.
+
+```bash
+video-voice-replacer sample-voices --out-dir voice-samples
+```
+
+The default sentence is `Hi, this is how I sound reading your video.` `--text` replaces it.
+
+xAI charges for each new sample, at the same **$15 per 1,000,000 characters** as `speak`. Before it spends anything, the command prints how many voices still need a sample, the total characters (`length of the sentence` times that number of voices), and the estimated cost, then asks `Continue? [y/N]`. `y` or `yes` continues. Any other answer cancels: nothing new is written, and the command exits 0.
+
+A voice that already has a WAV in that folder is skipped. The command prints `eve: already saved`, does not call xAI for it, and leaves that file alone. A different `--text` does not replace a file that is already there. The cost line counts only the voices that are still missing. If every sample is already there, it prints where they are, asks nothing, and exits 0. The next run is free.
+
+`--force` speaks every voice again and replaces the WAVs that are already there. The cost line then counts every voice.
+
+`--yes` skips the question for scripts. It still prints the count and the estimated cost, and it still needs `XAI_API_KEY` unless you also pass `--mock-voice`.
+
+`--mock-voice` is a free dry run. It does not read `XAI_API_KEY`, does not ask the cost question, and does not call xAI. It writes stand-in WAVs for two voices, `eve` and `ara`, so you can try the command with no key. Samples that are already in the folder are still skipped, and `--force` still replaces them.
+
+If one voice fails, the command prints a short line that names that voice and keeps going. The other WAVs are still written. The command exits 1 when any voice failed.
+
+When it finishes, it prints the folder and this reminder:
+
+```text
+Pick one with: video-voice-replacer speak --voice <id>
+```
+
+Use the voice id from the file name. `eve.wav` is `--voice eve`.
+
 ## Speak transcript
 
 xAI charges for this step. The price is **$15 per 1,000,000 characters**. The command counts every character in the transcript, prints that count and the estimated cost in dollars, and asks `Continue? [y/N]` before it sends anything. Type `y` or `yes` to go ahead. Any other answer cancels: nothing is sent, no WAV is written, and the command exits 0.
@@ -109,7 +146,7 @@ video-voice-replacer speak transcript.json new-voice.wav
 
 If `XAI_API_KEY` is missing or blank, the command prints a short error and exits 1. It does not ask the cost question and it does not call xAI.
 
-`--voice` picks which xAI voice speaks. The default is `eve`, which is the voice this command used before `--voice` existed. The cost lines name that voice before the character count. For a 5-character transcript spoken as `ara`, they look like this:
+`--voice` picks which xAI voice speaks. Hear them first with `sample-voices`, then pass the voice id from the WAV file name. The default is `eve`, which is the voice this command used before `--voice` existed. The cost lines name that voice before the character count. For a 5-character transcript spoken as `ara`, they look like this:
 
 ```text
 Voice: ara

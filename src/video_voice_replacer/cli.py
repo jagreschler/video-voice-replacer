@@ -5,6 +5,8 @@ from video_voice_replacer.edit_command import run_edit
 from video_voice_replacer.extract_audio_command import run_extract_audio
 from video_voice_replacer.list_voices_command import run_list_voices
 from video_voice_replacer.replace_audio_command import run_replace_audio
+from video_voice_replacer.sample_voices import DEFAULT_SAMPLE_TEXT
+from video_voice_replacer.sample_voices_command import run_sample_voices
 from video_voice_replacer.separate_voice_command import run_separate_voice
 from video_voice_replacer.speak_command import run_speak
 from video_voice_replacer.transcribe_command import run_transcribe
@@ -51,6 +53,37 @@ def _build_parser():
     subparsers.add_parser(
         "voices",
         help="List the built-in xAI voices.",
+    )
+    sample_parser = subparsers.add_parser(
+        "sample-voices",
+        help="Save a short WAV of each xAI voice.",
+    )
+    sample_parser.add_argument(
+        "--text",
+        dest="sample_text",
+        default=DEFAULT_SAMPLE_TEXT,
+        help="Sentence each voice speaks.",
+    )
+    sample_parser.add_argument(
+        "--out-dir",
+        dest="output_directory",
+        default=None,
+        help="Folder for the sample WAVs. The default is a voice-samples folder in your home directory.",
+    )
+    sample_parser.add_argument(
+        "--yes",
+        action="store_true",
+        help="Skip the cost question.",
+    )
+    sample_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Save every voice again, even when its sample is already there.",
+    )
+    sample_parser.add_argument(
+        "--mock-voice",
+        action="store_true",
+        help="Write free local samples instead of calling xAI.",
     )
     speak_parser = subparsers.add_parser(
         "speak",
@@ -117,6 +150,7 @@ COMMAND_RUNNERS = {
     "transcribe": run_transcribe,
     "edit": run_edit,
     "voices": run_list_voices,
+    "sample-voices": run_sample_voices,
     "separate-voice": run_separate_voice,
     "replace-audio": run_replace_audio,
 }

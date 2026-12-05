@@ -3,7 +3,8 @@ from pathlib import Path
 from video_voice_replacer.events import EVENT_SPEECH_SYNTHESIZED
 from video_voice_replacer.speech_cost import estimate_speech_cost
 from video_voice_replacer.transcript_file import read_transcript
-from video_voice_replacer.wav_timeline import build_wav_timeline, read_wav_clip
+from video_voice_replacer.wav_file import read_wav_clip
+from video_voice_replacer.wav_timeline import build_wav_timeline
 
 
 class SpeakTranscript:

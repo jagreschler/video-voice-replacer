@@ -189,3 +189,5 @@ Starting FFmpeg first lived inside `extract_audio.py`. The replace step then had
 Each line is now a sine wave, about 440 Hz, lasting 0.4 seconds, at a moderate volume that does not reach the top of the 16-bit range. The first and last few milliseconds ramp the volume down to zero so the tone does not click. The next line uses a higher pitch, so two beeps in a row are easy to tell apart. The file is still 16 kHz, mono, 16-bit. `synthesize` still returns WAV bytes, and the client still records `texts`.
 
 The flat markers are gone. A tone cannot also be one constant sample, and the tests now check that a clip is loud, that it crosses zero, and that each beep sits at its line's start. A free run can be played: each beep lands where that spoken line starts.
+
+Those sample checks share `tests/audio_probe.py`, the same way other tests share `tests/media_probe.py`.

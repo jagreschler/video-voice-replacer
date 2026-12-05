@@ -1,22 +1,22 @@
-import array
 import io
 import wave
 
+from tests.audio_probe import peak, rising_crossings, samples_from_wav_bytes
 from video_voice_replacer.mock_speech_client import MockSpeechClient
 
 
 def test_mock_clip_is_audible():
     client = MockSpeechClient()
-    samples = _samples(client.synthesize("hello"))
+    samples = samples_from_wav_bytes(client.synthesize("hello"))
 
-    assert _peak(samples) > 3000
+    assert peak(samples) > 3000
 
 
 def test_mock_clip_oscillates():
     client = MockSpeechClient()
-    samples = _samples(client.synthesize("hello"))
+    samples = samples_from_wav_bytes(client.synthesize("hello"))
 
-    assert _rising_crossings(samples) > 50
+    assert rising_crossings(samples) > 50
 
 
 def test_mock_clip_lasts_long_enough_to_hear():
@@ -40,9 +40,9 @@ def test_mock_clip_lasts_long_enough_to_hear():
 
 def test_mock_clip_fades_in_and_out():
     client = MockSpeechClient()
-    samples = _samples(client.synthesize("hello"))
+    samples = samples_from_wav_bytes(client.synthesize("hello"))
     midpoint = len(samples) // 2
-    middle = _peak(samples[midpoint - 40 : midpoint + 40])
+    middle = peak(samples[midpoint - 40 : midpoint + 40])
 
     assert abs(samples[0]) < 400
     assert abs(samples[-1]) < 400
@@ -52,42 +52,12 @@ def test_mock_clip_fades_in_and_out():
 
 def test_neighboring_mock_lines_use_different_pitches():
     client = MockSpeechClient()
-    first = _samples(client.synthesize("one"))
-    second = _samples(client.synthesize("two"))
-    first_crossings = _rising_crossings(first)
-    second_crossings = _rising_crossings(second)
+    first = samples_from_wav_bytes(client.synthesize("one"))
+    second = samples_from_wav_bytes(client.synthesize("two"))
+    first_crossings = rising_crossings(first)
+    second_crossings = rising_crossings(second)
     ratio = max(first_crossings, second_crossings) / min(first_crossings, second_crossings)
 
     assert first_crossings > 50
     assert second_crossings > 50
     assert ratio > 1.2
-
-
-def _samples(wav_bytes):
-    wav_file = wave.open(io.BytesIO(wav_bytes), "rb")
-    try:
-        frames = wav_file.readframes(wav_file.getnframes())
-    finally:
-        wav_file.close()
-    samples = array.array("h")
-    samples.frombytes(frames)
-    return samples
-
-
-def _peak(samples):
-    loudest = 0
-    for sample in samples:
-        level = abs(sample)
-        if level > loudest:
-            loudest = level
-    return loudest
-
-
-def _rising_crossings(samples):
-    count = 0
-    previous = 0
-    for sample in samples:
-        if previous <= 0 and sample > 0:
-            count = count + 1
-        previous = sample
-    return count

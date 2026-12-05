@@ -1,6 +1,4 @@
-import array
-import wave
-
+from tests.audio_probe import peak, read_samples
 from video_voice_replacer.cli import main
 from video_voice_replacer.mock_speech_client import MockSpeechClient
 
@@ -128,7 +126,8 @@ def test_mock_voice_speaks_without_a_key_or_a_prompt(tmp_path, monkeypatch, caps
     assert output_path.is_file()
     assert "Continue?" not in captured.out
     assert "dry run" in captured.out.lower()
-    assert _peak(_read_samples(output_path)) > 3000
+    samples = read_samples(output_path)[0]
+    assert peak(samples) > 3000
 
 
 class _MockVoiceFactory:
@@ -137,23 +136,3 @@ class _MockVoiceFactory:
 
     def call(self):
         return MockSpeechClient(duration_seconds=self.duration_seconds)
-
-
-def _read_samples(path):
-    wav_file = wave.open(str(path), "rb")
-    try:
-        frames = wav_file.readframes(wav_file.getnframes())
-    finally:
-        wav_file.close()
-    samples = array.array("h")
-    samples.frombytes(frames)
-    return samples
-
-
-def _peak(samples):
-    loudest = 0
-    for sample in samples:
-        level = abs(sample)
-        if level > loudest:
-            loudest = level
-    return loudest

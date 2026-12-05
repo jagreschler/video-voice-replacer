@@ -102,7 +102,7 @@ xAI charges for text-to-speech by the character. The price on the [pricing page]
 
 `SpeakTranscript` asks a `confirmer` before it synthesizes anything. The CLI confirmer prints the character count and the estimated dollars, then asks `Continue? [y/N]`. `y` and `yes` (any capitalization, surrounding spaces ignored) continue. Anything else returns false. The command then writes nothing, publishes nothing, and the CLI prints `Cancelled.` and exits 0. Tests pass their own confirmer, so they never read stdin. `--yes` uses a confirmer that records the same cost lines and returns true, for scripts that should not stop and wait.
 
-The CLI reads `XAI_API_KEY` and passes the key into `XaiSpeechClient`. A missing or blank key prints a short error and exits 1 before the cost prompt and before any client is built. The command never reads environment variables.
+The CLI reads `XAI_API_KEY` with `os.environ.get` and passes that raw value into `BuildSpeechClient`. Only that command strips the key and rejects a missing or blank one. The error is printed and the program exits 1 before the cost prompt. `SpeakTranscript` never reads environment variables.
 
 ### The xAI adapter is the only HTTP
 
@@ -130,6 +130,6 @@ The editor and the overrun warning both show a time as `0:05.1`. The formatting 
 
 ### One place chooses the voice client
 
-`BuildSpeechClient` is the only code that decides between `XaiSpeechClient` and `MockSpeechClient`. Real mode needs `XAI_API_KEY` and raises `SpeechFailed` when the key is missing, before any cost question. Mock mode does not need a key. The CLI asks this command for a client instead of constructing `XaiSpeechClient` itself. Tests pass their own factory into `main`, so they do not replace a module name to swap the client.
+`BuildSpeechClient` is the only code that decides between `XaiSpeechClient` and `MockSpeechClient`, and the only code that decides a key is missing or blank. `main` builds that command from `mock_voice` and the raw environment value, unless a test passed one in. It then calls `_run_speak_transcript(parsed, factory)`. The factory is an argument, not a field stuck onto the parsed command line. Speak is the one command that is not looked up in `COMMAND_RUNNERS`, because that table's runners take only the parsed arguments. The other commands still do. Mock mode does not need a key. Tests pass their own factory into `main`, so they do not replace a module name to swap the client.
 
 `--mock-voice` turns mock mode on for a free dry run. The CLI prints `Free dry run. No speech is sent to xAI.` and uses `accept_free_speech`, which answers yes without printing a cost or asking `Continue?`. Skipping the question is simpler than showing a $0 estimate for audio that is never billed. Without the flag, a missing key still exits 1 before the prompt.

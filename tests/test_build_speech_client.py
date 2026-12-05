@@ -21,3 +21,10 @@ def test_real_mode_without_a_key_fails():
 
     with pytest.raises(SpeechFailed, match="XAI_API_KEY"):
         command.call()
+
+
+def test_real_mode_with_a_blank_key_fails():
+    command = BuildSpeechClient(mock_voice=False, api_key="   ")
+
+    with pytest.raises(SpeechFailed, match="XAI_API_KEY"):
+        command.call()

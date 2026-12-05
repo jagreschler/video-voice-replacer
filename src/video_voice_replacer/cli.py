@@ -29,9 +29,17 @@ from video_voice_replacer.wav_timeline import format_line_shift
 def main(arguments=None, *, build_speech_client=None):
     parser = _build_parser()
     parsed = parser.parse_args(arguments)
-    parsed.build_speech_client = build_speech_client
-    runner = COMMAND_RUNNERS[parsed.command_name]
-    return runner(parsed)
+    if parsed.command_name != "speak":
+        runner = COMMAND_RUNNERS[parsed.command_name]
+        return runner(parsed)
+    factory = build_speech_client
+    if factory is None:
+        api_key = os.environ.get("XAI_API_KEY")
+        factory = BuildSpeechClient(
+            mock_voice=parsed.mock_voice,
+            api_key=api_key,
+        )
+    return _run_speak_transcript(parsed, factory)
 
 
 def console_main():
@@ -131,9 +139,11 @@ def _run_edit_transcript(parsed):
     return 0
 
 
-def _run_speak_transcript(parsed):
-    speech_client = _speech_client(parsed)
-    if speech_client is None:
+def _run_speak_transcript(parsed, build_speech_client):
+    try:
+        speech_client = build_speech_client.call()
+    except SpeechFailed as error:
+        print(error, file=sys.stderr)
         return 1
     event_bus = EventBus()
     if parsed.mock_voice:
@@ -166,34 +176,8 @@ def _run_speak_transcript(parsed):
     return 0
 
 
-def _speech_client(parsed):
-    factory = parsed.build_speech_client
-    if factory is None:
-        api_key = None
-        if not parsed.mock_voice:
-            api_key = _read_xai_api_key()
-        factory = BuildSpeechClient(mock_voice=parsed.mock_voice, api_key=api_key)
-    try:
-        speech_client = factory.call()
-    except SpeechFailed as error:
-        print(error, file=sys.stderr)
-        return None
-    return speech_client
-
-
-def _read_xai_api_key():
-    api_key = os.environ.get("XAI_API_KEY")
-    if api_key is None:
-        return None
-    stripped = api_key.strip()
-    if stripped == "":
-        return None
-    return stripped
-
-
 COMMAND_RUNNERS = {
     "extract-audio": _run_extract_audio,
     "transcribe": _run_transcribe_speech,
     "edit": _run_edit_transcript,
-    "speak": _run_speak_transcript,
 }

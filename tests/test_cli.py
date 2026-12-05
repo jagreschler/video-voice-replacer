@@ -254,6 +254,24 @@ def test_speak_missing_key_exits_without_a_prompt(tmp_path, monkeypatch, capsys)
     assert not output_path.exists()
 
 
+def test_speak_blank_key_exits_without_a_prompt(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("XAI_API_KEY", "   ")
+    transcript_path = tmp_path / "transcript.json"
+    transcript_path.write_text(
+        '[{"start": 0.0, "end": 1.0, "text": "hello"}]\n',
+        encoding="utf-8",
+    )
+    output_path = tmp_path / "voice.wav"
+
+    exit_code = main(["speak", str(transcript_path), str(output_path)])
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "Continue?" not in captured.out
+    assert "XAI_API_KEY" in captured.err
+    assert not output_path.exists()
+
+
 def test_speak_cancel_exits_zero(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("XAI_API_KEY", "test-key")
     monkeypatch.setattr("builtins.input", lambda: "no")

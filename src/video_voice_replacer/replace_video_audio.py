@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from video_voice_replacer.audio_format_probe import AudioFormatProbe
 from video_voice_replacer.build_replace_audio_command import BuildReplaceAudioCommand
 from video_voice_replacer.errors import (
     AudioReplaceFailed,
@@ -89,11 +90,13 @@ class ReplaceVideoAudio:
             )
 
     def _write_replaced_video(self):
+        background_format = self._read_background_format()
         builder = BuildReplaceAudioCommand(
             video_path=self.video_path,
             audio_path=self.audio_path,
             output_path=self.output_path,
             background_path=self.background_path,
+            background_format=background_format,
         )
         command = builder.call()
         result = run_command(command)
@@ -105,6 +108,13 @@ class ReplaceVideoAudio:
                 prefix="Could not replace the audio in this video",
             )
             raise AudioReplaceFailed(message)
+
+    def _read_background_format(self):
+        if self.background_path is None:
+            return None
+        probe = AudioFormatProbe(audio_path=self.background_path)
+        background_format = probe.call()
+        return background_format
 
     def _publish_replaced(self):
         details = {

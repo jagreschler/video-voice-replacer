@@ -1,5 +1,6 @@
 import os
 import subprocess
+import wave
 from pathlib import Path
 
 import pytest
@@ -406,6 +407,32 @@ def test_call_raises_when_the_background_is_missing(talking_video, tmp_path):
     assert received_events == []
 
 
+def test_call_rejects_a_wide_background_with_no_layout(talking_video, tmp_path):
+    voice_path = tmp_path / "voice.wav"
+    write_tone(voice_path, frequency=880, seconds=0.3)
+    background_path = tmp_path / "wide.wav"
+    _write_wide_wav(background_path)
+    output_path = tmp_path / "mixed.mp4"
+    original_bytes = talking_video.read_bytes()
+    received_events = []
+    event_bus = EventBus()
+    event_bus.subscribe(EVENT_VIDEO_AUDIO_REPLACED, received_events.append)
+    command = ReplaceVideoAudio(
+        video_path=talking_video,
+        audio_path=voice_path,
+        output_path=output_path,
+        background_path=background_path,
+        event_bus=event_bus,
+    )
+
+    with pytest.raises(AudioUnreadable, match="Only mono or stereo"):
+        command.call()
+
+    assert not output_path.exists()
+    assert talking_video.read_bytes() == original_bytes
+    assert received_events == []
+
+
 def test_call_refuses_to_overwrite_the_background(talking_video, tmp_path, monkeypatch):
     voice_path = tmp_path / "voice.wav"
     write_tone(voice_path, frequency=880, seconds=0.3)
@@ -442,6 +469,14 @@ def test_call_refuses_to_overwrite_the_background(talking_video, tmp_path, monke
 
     assert background_path.read_bytes() == original_bytes
     assert hard_link_path.read_bytes() == original_bytes
+
+
+def _write_wide_wav(path):
+    with wave.open(str(path), "wb") as wav_file:
+        wav_file.setnchannels(6)
+        wav_file.setsampwidth(2)
+        wav_file.setframerate(48000)
+        wav_file.writeframes(b"\x00\x00" * 6 * 100)
 
 
 def _mean_volume_near(path, frequency):

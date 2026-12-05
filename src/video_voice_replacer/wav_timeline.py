@@ -1,6 +1,6 @@
 from video_voice_replacer.errors import SpeechFailed
 from video_voice_replacer.time_label import format_time_label
-from video_voice_replacer.wav_file import _encode_wav
+from video_voice_replacer.wav_file import encode_wav
 
 
 class LineShift:
@@ -17,7 +17,7 @@ class WavTimeline:
 
 def build_wav_timeline(segments, clips):
     if len(clips) == 0:
-        wav_bytes = _encode_wav(
+        wav_bytes = encode_wav(
             frames=b"",
             channel_count=1,
             sample_width=2,
@@ -59,7 +59,7 @@ def build_wav_timeline(segments, clips):
         offset = start_frame * frame_width
         end = offset + len(frames)
         timeline_bytes[offset:end] = frames
-    wav_bytes = _encode_wav(
+    wav_bytes = encode_wav(
         frames=bytes(timeline_bytes),
         channel_count=first_clip.channel_count,
         sample_width=first_clip.sample_width,

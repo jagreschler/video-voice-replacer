@@ -3,7 +3,6 @@ import wave
 
 from video_voice_replacer.cli import main
 from video_voice_replacer.mock_speech_client import MockSpeechClient
-from video_voice_replacer.cost_prompt import confirm_speech_cost
 
 
 def test_speak_missing_key_exits_without_a_prompt(tmp_path, monkeypatch, capsys):
@@ -104,23 +103,6 @@ def test_speak_yes_skips_the_question(tmp_path, monkeypatch, capsys):
     assert "Cancelled." not in captured.out
     assert "5 characters" in captured.out
     assert "Estimated cost: $0.000075" in captured.out
-
-
-def test_confirm_speech_cost_accepts_only_yes(monkeypatch, capsys):
-    answers = iter(["y", "yes", "YES", "no", "", "maybe"])
-    monkeypatch.setattr("builtins.input", lambda: next(answers))
-
-    assert confirm_speech_cost(character_count=8, estimated_dollars=0.00012) is True
-    assert confirm_speech_cost(character_count=8, estimated_dollars=0.00012) is True
-    assert confirm_speech_cost(character_count=8, estimated_dollars=0.00012) is True
-    assert confirm_speech_cost(character_count=8, estimated_dollars=0.00012) is False
-    assert confirm_speech_cost(character_count=8, estimated_dollars=0.00012) is False
-    assert confirm_speech_cost(character_count=8, estimated_dollars=0.00012) is False
-
-    captured = capsys.readouterr()
-    assert "8 characters" in captured.out
-    assert "Estimated cost: $0.000120" in captured.out
-    assert "Continue? [y/N]" in captured.out
 
 
 def test_mock_voice_speaks_without_a_key_or_a_prompt(tmp_path, monkeypatch, capsys):

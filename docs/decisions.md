@@ -126,7 +126,7 @@ The editor and the overrun warning both show a time as `0:05.1`. The formatting 
 
 ### The command only orchestrates
 
-`SpeakTranscript` reads the transcript, estimates the cost, asks the confirmer, synthesizes each line, asks for a timeline, writes the file, and publishes the event. It does not parse WAV bytes. Reading and writing those bytes is `wav_file.py` (`WavClip`, `read_wav_clip`, `_encode_wav`). Placing the clips on the clock is `wav_timeline.py` (`build_wav_timeline`). The yes/no cost question is `cost_prompt.py`: `confirm_speech_cost`, `accept_speech_cost`, and `print_speech_cost`. `speak_command.py` reads the API key, picks one of those confirmers, and prints `Cancelled.` or the shift warnings. The same exit path returns 0 once.
+`SpeakTranscript` reads the transcript, estimates the cost, asks the confirmer, synthesizes each line, asks for a timeline, writes the file, and publishes the event. It does not parse WAV bytes. Reading and writing those bytes is `wav_file.py` (`WavClip`, `read_wav_clip`, `encode_wav`). Placing the clips on the clock is `wav_timeline.py` (`build_wav_timeline`). The yes/no cost question is `cost_prompt.py`: `confirm_speech_cost`, `accept_speech_cost`, and `print_speech_cost`. `speak_command.py` reads the API key, picks one of those confirmers, and prints `Cancelled.` or the shift warnings. The same exit path returns 0 once.
 
 ### One place chooses the voice client
 
@@ -142,8 +142,10 @@ Each subcommand's runner lives in its own module next to the domain command: `ex
 
 ## 2026-12-05 — Smaller files
 
-`wav_timeline.py` was doing two jobs. One job turns WAV bytes into samples and samples back into WAV bytes. The other job places those samples on the transcript clock. Those jobs now live in two files. `wav_file.py` owns the bytes: `WavClip`, `read_wav_clip`, and `_encode_wav`. `wav_timeline.py` owns the clock: `LineShift`, `WavTimeline`, `build_wav_timeline`, `format_line_shift`, and `_require_same_format`. The timeline file imports `_encode_wav` from `wav_file.py`. `SpeakTranscript` imports `read_wav_clip` from `wav_file` and `build_wav_timeline` from `wav_timeline`. Nothing about how a clip is read or how a line is placed changed.
+`wav_timeline.py` was doing two jobs. One job turns WAV bytes into samples and samples back into WAV bytes. The other job places those samples on the transcript clock. Those jobs now live in two files. `wav_file.py` owns the bytes: `WavClip`, `read_wav_clip`, and `encode_wav`. `wav_timeline.py` owns the clock: `LineShift`, `WavTimeline`, `build_wav_timeline`, `format_line_shift`, and `_require_same_format`. The timeline file imports `encode_wav` from `wav_file.py`. `SpeakTranscript` imports `read_wav_clip` from `wav_file` and `build_wav_timeline` from `wav_timeline`. Nothing about how a clip is read or how a line is placed changed.
 
 The CLI tests were one long `tests/test_cli.py`. Each command's tests now sit in a file named like that command module: `test_extract_audio_command.py`, `test_transcribe_command.py`, `test_edit_command.py`, and `test_speak_command.py`. The test functions moved as they were. `_MockVoiceFactory` and `_count_marker` are only used by the speak tests, so they moved with those tests. No helper was needed by two files, so none was pulled into a new module. The test that runs extract and transcribe together, to show Tkinter is not imported, stays in `test_cli.py`. That test is about `main`, not about one command.
 
 Smaller files are easier to open and read. A test file that matches the command file is easier to find.
+
+`encode_wav` has no leading underscore. `wav_timeline.py` imports it, so it is a function of `wav_file.py`, not a helper hidden inside that file. `test_confirm_speech_cost_accepts_only_yes` lives in `tests/test_cost_prompt.py`. It tests `confirm_speech_cost` in `cost_prompt.py`. It is not a test of the speak command.

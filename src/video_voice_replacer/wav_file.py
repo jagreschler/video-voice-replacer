@@ -45,7 +45,7 @@ def read_wav_clip(wav_bytes):
     return clip
 
 
-def _encode_wav(*, frames, channel_count, sample_width, sample_rate):
+def encode_wav(*, frames, channel_count, sample_width, sample_rate):
     buffer = io.BytesIO()
     wav_file = wave.open(buffer, "wb")
     try:

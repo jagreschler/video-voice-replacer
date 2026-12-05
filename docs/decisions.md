@@ -201,3 +201,41 @@ Whisper can return one segment that holds several sentences. Jason transcribed a
 The JSON file is still a list of `start`, `end`, and `text`. Edit, speak, and replace keep working on that list.
 
 The splitter does not import faster-whisper. Tests build plain `TranscriptWord`s, so they never load the Whisper model.
+
+## 2026-12-05 — Separate the voice from the background
+
+The finished video has to keep the original background (music, noise, other people) and change only the voice. `replace-audio` still swaps the whole sound track. This step does not change that command. It only splits the extracted WAV into two files so a later step can lay a new voice over the background.
+
+### Demucs, on this computer
+
+`VoiceSeparator` uses the `demucs` package (4.1 or newer) and its `htdemucs` model. Demucs is a free local source-separation model. It does not need an account or a paid API. `htdemucs` is the model's usual default. It splits a mix into four stems: drums, bass, other, and vocals.
+
+The command only wants two files. That is the same choice as Demucs's `--two-stems=vocals` with the default "add" method: the voice file is the vocals stem, and the background file is drums plus bass plus other. Four files would have to be added back together before the new voice could sit on the background. Doing that add here means the next step has one background WAV.
+
+The separator does not print Demucs's progress bar. The first run downloads the `htdemucs` weights from the Hugging Face repo `adefossez/HTDemucs`. That file (`955717e8.safetensors`) is about 80 MB. Installing Demucs also installs PyTorch, and that wheel is the large download (on the order of a gigabyte). The weights are a separate download the first time `separate-voice` actually runs.
+
+### Float WAVs keep the original loudness
+
+Demucs's `save_audio` defaults to 16-bit PCM and `clip="rescale"`. Rescale divides the whole stem down when any sample peaks over full scale. The background is the sum of drums, bass, and other, so that sum often peaks over 1.0, and the saved background would be quieter than the mix it came from.
+
+`save_audio(..., as_float=True, bits_per_sample=32, clip="none")` turns off that rescale, but Demucs 4.1 still runs `wav.clamp(-1, 1)` inside its float WAV writer. A sample of 1.5 would be stored as 1.0. `write_float_wav` in `float_wav_writer.py` writes the 32-bit float WAV: format code 3 (IEEE float), no rescale and no clamp. A stem that peaks at 1.5 is stored as 1.5. `VoiceSeparator` calls that function and does not know the RIFF layout. FFmpeg reads the file (`pcm_f32le`). `replace-audio` already passes the WAV path to FFmpeg, so the later mix can use these files without a change to that command.
+
+### The device lives in one place
+
+`SeparationDevice.call` returns `mps` when `torch.backends.mps.is_available()` is true, and `cpu` otherwise. MPS is the GPU on Apple Silicon. A Linux machine, and a Mac without that GPU, stays on the CPU. `VoiceSeparator` takes `separation_device` as an optional keyword and asks it once. Tests pass their own object, so they do not look at the real machine.
+
+If separation on `mps` raises, the command tries the same file once on `cpu`. A failure that already happened on `cpu` is not tried again. The check for the GPU is only inside `SeparationDevice`. The separator does not read environment variables to pick a device.
+
+### The separator is injected
+
+`SeparateVoice` takes `separator` as a keyword argument, the same way it takes `event_bus`. The CLI builds a `VoiceSeparator` and passes it in. Tests pass an object with a `separate` method that returns a `SeparatedStems` (`voice_wav` and `background_wav` bytes). The command writes those bytes to the two paths, then publishes `EVENT_VOICE_SEPARATED` with `audio_path`, `voice_path`, and `background_path`. The command does not import Demucs, and the command tests do not load the model.
+
+`VoiceSeparator` turns Demucs's `LoadAudioError` into `AudioUnreadable` ("Could not read this audio file"). If that error says FFmpeg is not installed, it raises `MissingFfmpeg` instead, the same sentence extract-audio uses. Any other failure, such as a model download or running out of memory, becomes `VoiceSeparationFailed`: `Could not separate the voice in <path>: <reason>`. The CLI prints that message and exits 1.
+
+A missing file and a file that cannot be opened are rejected before Demucs is called. If the voice path and the background path are the same file, or either one is the input WAV, the command raises `OutputMatchesInput` and does not separate. A failure while writing the second file deletes the first file, so a failed run does not leave a voice WAV without its background.
+
+Demucs is imported inside `VoiceSeparator`, and the CLI imports that class only when `separate-voice` runs. The other commands do not load PyTorch.
+
+### Tests do not download the weights
+
+`tests/conftest.py` sets `HF_HUB_OFFLINE` for every test, which blocks the Hugging Face download. The separator tests replace `demucs.api.Separator` with a fake that returns tensors, so they never construct the real model. A test that runs real `htdemucs` is skipped unless `RUN_REAL_DEMUCS=1`. CI does not set that, so CI does not download the weights.

@@ -471,6 +471,41 @@ def test_call_refuses_to_overwrite_the_background(talking_video, tmp_path, monke
     assert hard_link_path.read_bytes() == original_bytes
 
 
+def test_call_refuses_to_overwrite_the_new_voice(talking_video, tmp_path, monkeypatch):
+    voice_path = tmp_path / "voice.wav"
+    write_tone(voice_path, frequency=880, seconds=0.3)
+    original_bytes = voice_path.read_bytes()
+    link_path = tmp_path / "alias.wav"
+    link_path.symlink_to(voice_path)
+    hard_link_path = tmp_path / "hard.wav"
+    os.link(voice_path, hard_link_path)
+    monkeypatch.chdir(tmp_path)
+    voice_name = Path(voice_path.name)
+    output_paths = [
+        voice_name,
+        voice_path.resolve(),
+        link_path,
+        hard_link_path,
+    ]
+
+    for output_path in output_paths:
+        received_events = []
+        event_bus = EventBus()
+        event_bus.subscribe(EVENT_VIDEO_AUDIO_REPLACED, received_events.append)
+        command = ReplaceVideoAudio(
+            video_path=talking_video,
+            audio_path=voice_path,
+            output_path=output_path,
+            event_bus=event_bus,
+        )
+        with pytest.raises(OutputMatchesInput, match="same as the new voice"):
+            command.call()
+        assert received_events == []
+
+    assert voice_path.read_bytes() == original_bytes
+    assert hard_link_path.read_bytes() == original_bytes
+
+
 def _write_wide_wav(path):
     with wave.open(str(path), "wb") as wav_file:
         wav_file.setnchannels(6)

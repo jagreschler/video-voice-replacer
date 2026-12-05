@@ -126,7 +126,7 @@ Without `--background`, the command replaces the whole sound track with the new 
 video-voice-replacer replace-audio input.mp4 new-voice.wav -o output.mp4
 ```
 
-If `-o` points at the input video, or at the background file, the command prints an error and exits with status 1, and that file is left unchanged. A missing file or an FFmpeg failure does the same: a short error on the screen and status 1. Nothing is left half-written.
+If `-o` points at the input video, the new voice file, or the background file, the command prints an error and exits with status 1, and that file is left unchanged. A missing file or an FFmpeg failure does the same: a short error on the screen and status 1. Nothing is left half-written.
 
 ## Tests
 

@@ -35,28 +35,33 @@ class ReplaceVideoAudio:
             self.background_path = str(background_path)
 
     def call(self):
-        self._require_separate_output()
+        self._require_output_differs_from_inputs()
         self._require_video_file()
         self._require_audio_file()
         self._require_background_file()
         self._write_replaced_video()
         self._publish_replaced()
 
-    def _require_separate_output(self):
+    def _require_output_differs_from_inputs(self):
         video_message = (
             "The output path is the same as the input video: "
             f"{self.video_path}"
         )
-        self._require_different_output(self.video_path, video_message)
+        self._require_output_differs_from(self.video_path, video_message)
+        voice_message = (
+            "The output path is the same as the new voice audio: "
+            f"{self.audio_path}"
+        )
+        self._require_output_differs_from(self.audio_path, voice_message)
         if self.background_path is None:
             return
         background_message = (
             "The output path is the same as the background audio: "
             f"{self.background_path}"
         )
-        self._require_different_output(self.background_path, background_message)
+        self._require_output_differs_from(self.background_path, background_message)
 
-    def _require_different_output(self, input_path, message):
+    def _require_output_differs_from(self, input_path, message):
         input_file = Path(input_path)
         output_file = Path(self.output_path)
         same_path = input_file.resolve() == output_file.resolve()

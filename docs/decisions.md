@@ -258,6 +258,6 @@ The new voice may also use a different sample rate or channel count. The mock vo
 
 ### Failures
 
-A missing background file says that file does not exist, and the command exits 1. Nothing is written. The output path cannot be the background file: the same path, a symlink, or a hard link all count as the same file. A failed mix deletes a half-written video. `EVENT_VIDEO_AUDIO_REPLACED` includes `background_path` when a background was used. Without one, the event payload is the same three paths as before.
+A missing background file says that file does not exist, and the command exits 1. Nothing is written. The output path cannot be the input video, the new voice file, or the background file. The same path, a symlink, or a hard link all count as the same file. Overwriting the new voice would destroy the audio the command was about to mix in, so that case says `The output path is the same as the new voice audio`. A failed mix deletes a half-written video. `EVENT_VIDEO_AUDIO_REPLACED` includes `background_path` when a background was used. Without one, the event payload is the same three paths as before.
 
 `AudioFormatProbe` reads the sample rate and channel layout with ffprobe and returns an `AudioFormat`. `ReplaceVideoAudio` asks for that format and passes it into `BuildReplaceAudioCommand`. The builder only assembles the FFmpeg argument list. It does not run ffprobe. `ReplaceVideoAudio` still checks the paths, runs that command, and publishes the event.

@@ -70,7 +70,7 @@ A missing file and a file that cannot be opened say the audio cannot be read (a 
 
 The file is a JSON list, written as UTF-8. Each item has `start`, `end`, and `text`. An audio file with no speech still writes `[]`, and the event is still published, because "nothing was said" is a finished transcript.
 
-## 2026-12-05 — Edit transcript
+## 2026-12-04 — Edit transcript
 
 ### Tkinter, the window that ships with Python
 
@@ -84,4 +84,12 @@ A widget is one control in that window. Each segment is a row: a label widget sh
 
 `write_transcript` is the one place that writes the JSON list of `start`, `end`, and `text`. `TranscribeSpeech` and `SaveTranscript` both call it, so the file from either step has the same shape. `read_transcript` loads that file back into `TranscriptSegment`s. A missing file and a file that is not that list raise `TranscriptUnreadable`. The CLI prints the message and exits 1. It does not open the window.
 
-The one GUI test builds the window, edits one entry, clicks Save, and reads the file. CI installs `xvfb` and runs pytest with `xvfb-run`, which is a fake screen. With no display, that test skips.
+The GUI tests build the window under a display. One edits an entry, clicks Save, and reads the file. Another saves into a folder that does not exist. CI installs `xvfb` and runs pytest with `xvfb-run`, which is a fake screen. With no display, those tests skip.
+
+### Tkinter loads only for edit
+
+`cli.py` does not import the editor when the program starts. `extract-audio` and `transcribe` never load Tkinter, so those commands still run when the window pieces are missing. The import is inside `_run_edit_transcript`, after the transcript has been read. A bad file still prints an error and exits 1, and it does not load Tkinter.
+
+### A failed save stays on screen
+
+`SaveTranscript` lets `OSError` through when the folder is missing or the file cannot be written, and it does not publish `EVENT_TRANSCRIPT_SAVED`. `TranscriptEditor.save` catches only that error and sets the status label to `Could not save: <reason>`. Any other error is still a bug and is not hidden. Editing a field after a successful save clears the "Saved" label.

@@ -36,9 +36,7 @@ def _read_text(path, transcript_path):
     try:
         transcript_text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeError) as error:
-        raise TranscriptUnreadable(
-            f"Could not read this transcript: {transcript_path}"
-        ) from error
+        raise _unreadable(transcript_path) from error
     return transcript_text
 
 
@@ -46,13 +44,9 @@ def _read_records(transcript_text, transcript_path):
     try:
         records = json.loads(transcript_text)
     except json.JSONDecodeError as error:
-        raise TranscriptUnreadable(
-            f"Could not read this transcript: {transcript_path}"
-        ) from error
+        raise _unreadable(transcript_path) from error
     if not isinstance(records, list):
-        raise TranscriptUnreadable(
-            f"Could not read this transcript: {transcript_path}"
-        )
+        raise _unreadable(transcript_path)
     return records
 
 
@@ -66,18 +60,19 @@ def _segments_from_records(records, transcript_path):
 
 def _segment_from_record(record, transcript_path):
     if not isinstance(record, dict):
-        raise TranscriptUnreadable(
-            f"Could not read this transcript: {transcript_path}"
-        )
+        raise _unreadable(transcript_path)
     start = record.get("start")
     end = record.get("end")
     text = record.get("text")
     if not _is_number(start) or not _is_number(end) or not isinstance(text, str):
-        raise TranscriptUnreadable(
-            f"Could not read this transcript: {transcript_path}"
-        )
+        raise _unreadable(transcript_path)
     segment = TranscriptSegment(start=start, end=end, text=text)
     return segment
+
+
+def _unreadable(transcript_path):
+    message = f"Could not read this transcript: {transcript_path}"
+    return TranscriptUnreadable(message)
 
 
 def _is_number(value):

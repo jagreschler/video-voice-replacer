@@ -33,6 +33,7 @@ class TranscriptEditor:
         time_label.grid(row=index, column=0, sticky="w", padx=8, pady=4)
         text_field = tk.Entry(self.root, width=48)
         text_field.insert(0, segment.text)
+        text_field.bind("<KeyRelease>", self._clear_saved_status)
         text_field.grid(row=index, column=1, sticky="ew", padx=8, pady=4)
         self.time_labels.append(time_label)
         self.text_fields.append(text_field)
@@ -51,8 +52,16 @@ class TranscriptEditor:
             segments=edited_segments,
             event_bus=self.event_bus,
         )
-        command.call()
+        try:
+            command.call()
+        except OSError as error:
+            self.status_label.config(text=f"Could not save: {error}")
+            return
         self.status_label.config(text="Saved")
+
+    def _clear_saved_status(self, _event):
+        if self.status_label.cget("text") == "Saved":
+            self.status_label.config(text="")
 
 
 def _edited_segments(segments, text_fields):

@@ -12,7 +12,6 @@ from video_voice_replacer.errors import (
 from video_voice_replacer.events import EventBus
 from video_voice_replacer.extract_audio import ExtractAudio
 from video_voice_replacer.transcribe_speech import TranscribeSpeech
-from video_voice_replacer.transcript_editor import TranscriptEditor
 from video_voice_replacer.transcript_file import read_transcript
 from video_voice_replacer.whisper_transcriber import WhisperTranscriber
 
@@ -94,6 +93,8 @@ def _run_edit_transcript(parsed):
     except TranscriptUnreadable as error:
         print(error, file=sys.stderr)
         return 1
+    from video_voice_replacer.transcript_editor import TranscriptEditor
+
     editor = TranscriptEditor(
         segments=segments,
         output_path=parsed.transcript_path,

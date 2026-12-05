@@ -254,7 +254,7 @@ FFmpeg's `amix` filter mixes the two sounds. By default it divides each input by
 
 The background is the first input to `amix`, and `duration=first` ends the mix when that input ends. `separate-voice` writes the background as long as the original audio, which is the length of the picture. The new voice may be shorter. The mix still lasts as long as the background, so the soundtrack lasts as long as the video. If a spoken line ran long and the new voice is longer than the background, the mix still stops with the background. The file does not grow past the picture.
 
-The new voice may also use a different sample rate or channel count. The mock voice is 16 kHz mono. A video's background is often 48 kHz stereo. Before the mix, the voice is converted to the background's sample rate and channel layout. The background itself is not resampled, so that conversion does not change its loudness.
+The new voice may also use a different sample rate or channel count. The mock voice is 16 kHz mono. A video's background is often 48 kHz stereo. Before the mix, the voice is converted to the background's sample rate and channel layout. The background itself is not resampled, so that conversion does not change its loudness. Some WAV files, including the 32-bit float files from `separate-voice`, do not name a channel layout. FFmpeg then reports the layout as `unknown`. In that case the channel count is used: one channel is mono, and two channels are stereo.
 
 ### Failures
 

@@ -5,6 +5,7 @@ CHANNEL_LAYOUT_NAMES = {
     "1": "mono",
     "2": "stereo",
 }
+UNKNOWN_CHANNEL_LAYOUT = "unknown"
 
 
 class BuildReplaceAudioCommand:
@@ -100,7 +101,7 @@ class BuildReplaceAudioCommand:
             fields[name] = value
         sample_rate = fields.get("sample_rate", "")
         channel_layout = fields.get("channel_layout", "")
-        if channel_layout == "":
+        if channel_layout == "" or channel_layout == UNKNOWN_CHANNEL_LAYOUT:
             channel_count = fields.get("channels", "")
             channel_layout = CHANNEL_LAYOUT_NAMES.get(channel_count, "")
         if sample_rate == "" or channel_layout == "":

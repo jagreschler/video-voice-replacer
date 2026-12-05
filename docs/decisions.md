@@ -114,6 +114,12 @@ The official examples use the third-party `requests` package. This project uses 
 
 ### Silence fills the gaps
 
-Each segment is synthesized on its own, in transcript order. The command then builds one WAV. It starts from silence long enough to reach the later of two times: the last segment's `end`, and the end of whatever audio was placed. Each clip is copied in at that segment's `start` time. Samples that no clip covers stay zero, so the pauses between lines are silence. The file is written in one shot. `EVENT_SPEECH_SYNTHESIZED` is published only after that write. If the confirmer says no, the client is never called and the file is never created.
+Each segment is synthesized on its own, in transcript order. `build_wav_timeline` then builds one WAV. It starts from silence long enough to reach the later of two times: the last segment's `end`, and the end of whatever audio was placed. Each clip is copied in at that segment's `start` time, unless the previous clip is still playing (see the overrun rule below). Samples that no clip covers stay zero, so the pauses between lines are silence. The file is written in one shot. `EVENT_SPEECH_SYNTHESIZED` is published only after that write. If the confirmer says no, the client is never called and the file is never created.
 
-If a spoken clip is longer than the gap before the next line, the next line still starts at its own `start` time and overwrites the overlap. The lines stay on the transcript's clock.
+### A long line pushes the next line
+
+A synthesized clip can be longer than the slot in the transcript. Copying the next clip on top of that audio would cut the first line's words off. `build_wav_timeline` never overwrites. If a clip would start before the previous clip ends, it starts immediately after the previous clip instead. The gap that was lost is a `LineShift`: the `start` is the transcript time of the line that ran long, and `seconds` is how far the later line moved. `SpeakTranscript.call` returns that timeline. The CLI prints one short warning per shift, for example `Line at 0:05.1 ran long; later lines shifted by 0.8s.` Lines that still fit keep their original start times.
+
+### The command only orchestrates
+
+`SpeakTranscript` reads the transcript, estimates the cost, asks the confirmer, synthesizes each line, asks for a timeline, writes the file, and publishes the event. It does not parse WAV bytes. That work is `wav_timeline.py`: `read_wav_clip` and `build_wav_timeline`. The yes/no cost question is `cost_prompt.py`: `confirm_speech_cost`, `accept_speech_cost`, and `print_speech_cost`. `cli.py` reads the API key, picks one of those confirmers, and prints `Cancelled.` or the shift warnings. The same exit path returns 0 once.

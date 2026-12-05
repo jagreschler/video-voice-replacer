@@ -3,7 +3,8 @@ import subprocess
 import sys
 
 from tests.mock_speech_client import MockSpeechClient
-from video_voice_replacer.cli import confirm_speech_cost, main
+from video_voice_replacer.cli import main
+from video_voice_replacer.cost_prompt import confirm_speech_cost
 from video_voice_replacer.errors import AudioUnreadable
 from video_voice_replacer.transcript_segment import TranscriptSegment
 
@@ -262,7 +263,7 @@ def test_speak_cancel_exits_zero(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("XAI_API_KEY", "test-key")
     monkeypatch.setattr(
         "video_voice_replacer.cli.XaiSpeechClient",
-        MockSpeechClient,
+        _mock_speech_client,
     )
     monkeypatch.setattr("builtins.input", lambda: "no")
     transcript_path = tmp_path / "transcript.json"
@@ -287,7 +288,7 @@ def test_speak_yes_skips_the_question(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("XAI_API_KEY", "test-key")
     monkeypatch.setattr(
         "video_voice_replacer.cli.XaiSpeechClient",
-        MockSpeechClient,
+        _mock_speech_client,
     )
 
     def explode():
@@ -329,3 +330,7 @@ def test_confirm_speech_cost_accepts_only_yes(monkeypatch, capsys):
     assert "8 characters" in captured.out
     assert "Estimated cost: $0.000120" in captured.out
     assert "Continue? [y/N]" in captured.out
+
+
+def _mock_speech_client(*, api_key):
+    return MockSpeechClient()

@@ -69,7 +69,7 @@ video-voice-replacer speak transcript.json voice.wav
 
 If `XAI_API_KEY` is missing or blank, the command prints a short error and exits 1. It does not ask the cost question and it does not call xAI.
 
-`voice.wav` places each line at the `start` time from the transcript. The gaps between lines are silence. The file lasts at least until the last segment's `end`.
+`voice.wav` places each line at the `start` time from the transcript. The gaps between lines are silence. The file lasts at least until the last segment's `end`. If a line's audio runs past the next line's start, the later line moves forward so no words are cut off, and the command prints a short warning.
 
 `--yes` skips the question for scripts. It still prints the character count and the estimated cost, and it still needs `XAI_API_KEY`.
 

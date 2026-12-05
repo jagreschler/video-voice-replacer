@@ -1,5 +1,9 @@
+import array
+import wave
+
 from tests.media_probe import measure_duration
-from tests.mock_speech_client import MockSpeechClient
+from tests.mock_speech_client import MOCK_SAMPLE_RATE, MockSpeechClient
+from video_voice_replacer.cli import main
 from video_voice_replacer.events import EVENT_SPEECH_SYNTHESIZED, EventBus
 from video_voice_replacer.speak_transcript import SpeakTranscript
 from video_voice_replacer.speech_cost import estimate_speech_cost
@@ -105,5 +109,52 @@ def test_speech_synthesized_fires_after_the_file_exists(tmp_path):
     assert event_details["output_path"] == str(output_path)
 
 
+def test_a_long_clip_keeps_every_frame_and_warns(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("XAI_API_KEY", "test-key")
+
+    def build_client(*, api_key):
+        return MockSpeechClient(duration_seconds=1.6)
+
+    monkeypatch.setattr(
+        "video_voice_replacer.cli.XaiSpeechClient",
+        build_client,
+    )
+    transcript_path = tmp_path / "transcript.json"
+    output_path = tmp_path / "voice.wav"
+    segments = [
+        TranscriptSegment(start=5.1, end=5.5, text="first"),
+        TranscriptSegment(start=5.9, end=6.4, text="second"),
+    ]
+    write_transcript(transcript_path, segments)
+
+    exit_code = main(
+        ["speak", str(transcript_path), str(output_path), "--yes"]
+    )
+
+    captured = capsys.readouterr()
+    frame_count = round(1.6 * MOCK_SAMPLE_RATE)
+    duration = measure_duration(output_path)
+    assert exit_code == 0
+    assert _count_marker(output_path, 1000) == frame_count
+    assert _count_marker(output_path, 2000) == frame_count
+    assert duration >= 1.6 + 1.6
+    assert "Line at 0:05.1 ran long; later lines shifted by 0.8s." in captured.out
+
+
 def _accept(*, character_count, estimated_dollars):
     return True
+
+
+def _count_marker(path, marker):
+    wav_file = wave.open(str(path), "rb")
+    try:
+        frames = wav_file.readframes(wav_file.getnframes())
+    finally:
+        wav_file.close()
+    samples = array.array("h")
+    samples.frombytes(frames)
+    count = 0
+    for sample in samples:
+        if sample == marker:
+            count = count + 1
+    return count

@@ -2,6 +2,10 @@ import argparse
 import os
 import sys
 
+from video_voice_replacer.cost_prompt import (
+    accept_speech_cost,
+    confirm_speech_cost,
+)
 from video_voice_replacer.errors import (
     AudioUnreadable,
     MissingFfmpeg,
@@ -17,6 +21,7 @@ from video_voice_replacer.speak_transcript import SpeakTranscript
 from video_voice_replacer.transcribe_speech import TranscribeSpeech
 from video_voice_replacer.transcript_file import read_transcript
 from video_voice_replacer.whisper_transcriber import WhisperTranscriber
+from video_voice_replacer.wav_timeline import format_line_shift
 from video_voice_replacer.xai_speech_client import XaiSpeechClient
 
 
@@ -127,7 +132,7 @@ def _run_speak_transcript(parsed):
     event_bus = EventBus()
     speech_client = XaiSpeechClient(api_key=api_key)
     if parsed.yes:
-        confirmer = _accept_speech_cost
+        confirmer = accept_speech_cost
     else:
         confirmer = confirm_speech_cost
     command = SpeakTranscript(
@@ -145,38 +150,12 @@ def _run_speak_transcript(parsed):
     except SpeechFailed as error:
         print(error, file=sys.stderr)
         return 1
-    if not completed:
+    if completed is False:
         print("Cancelled.")
-        return 0
+    else:
+        for shift in completed.shifts:
+            print(format_line_shift(shift))
     return 0
-
-
-def confirm_speech_cost(*, character_count, estimated_dollars):
-    _print_speech_cost(
-        character_count=character_count,
-        estimated_dollars=estimated_dollars,
-    )
-    print("Continue? [y/N]")
-    answer = input()
-    stripped = answer.strip()
-    accepted = stripped.lower()
-    if accepted == "y" or accepted == "yes":
-        return True
-    return False
-
-
-def _accept_speech_cost(*, character_count, estimated_dollars):
-    _print_speech_cost(
-        character_count=character_count,
-        estimated_dollars=estimated_dollars,
-    )
-    return True
-
-
-def _print_speech_cost(*, character_count, estimated_dollars):
-    print(f"{character_count} characters")
-    formatted_dollars = f"{estimated_dollars:.6f}"
-    print(f"Estimated cost: ${formatted_dollars}")
 
 
 def _read_xai_api_key():

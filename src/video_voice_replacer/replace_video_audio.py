@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from video_voice_replacer.build_replace_audio_command import BuildReplaceAudioCommand
 from video_voice_replacer.errors import (
     AudioReplaceFailed,
     AudioUnreadable,
@@ -15,35 +16,53 @@ from video_voice_replacer.ffmpeg_runner import (
 
 
 class ReplaceVideoAudio:
-    def __init__(self, *, video_path, audio_path, output_path, event_bus):
+    def __init__(
+        self,
+        *,
+        video_path,
+        audio_path,
+        output_path,
+        event_bus,
+        background_path=None,
+    ):
         self.video_path = str(video_path)
         self.audio_path = str(audio_path)
         self.output_path = str(output_path)
         self.event_bus = event_bus
+        self.background_path = None
+        if background_path is not None:
+            self.background_path = str(background_path)
 
     def call(self):
         self._require_separate_output()
         self._require_video_file()
         self._require_audio_file()
+        self._require_background_file()
         self._write_replaced_video()
-        self.event_bus.publish(
-            EVENT_VIDEO_AUDIO_REPLACED,
-            video_path=self.video_path,
-            audio_path=self.audio_path,
-            output_path=self.output_path,
-        )
+        self._publish_replaced()
 
     def _require_separate_output(self):
-        video_file = Path(self.video_path)
+        video_message = (
+            "The output path is the same as the input video: "
+            f"{self.video_path}"
+        )
+        self._require_different_output(self.video_path, video_message)
+        if self.background_path is None:
+            return
+        background_message = (
+            "The output path is the same as the background audio: "
+            f"{self.background_path}"
+        )
+        self._require_different_output(self.background_path, background_message)
+
+    def _require_different_output(self, input_path, message):
+        input_file = Path(input_path)
         output_file = Path(self.output_path)
-        same_path = video_file.resolve() == output_file.resolve()
-        both_exist = video_file.exists() and output_file.exists()
-        same_file = both_exist and video_file.samefile(output_file)
+        same_path = input_file.resolve() == output_file.resolve()
+        both_exist = input_file.exists() and output_file.exists()
+        same_file = both_exist and input_file.samefile(output_file)
         if same_path or same_file:
-            raise OutputMatchesInput(
-                "The output path is the same as the input video: "
-                f"{self.video_path}"
-            )
+            raise OutputMatchesInput(message)
 
     def _require_video_file(self):
         video_file = Path(self.video_path)
@@ -59,24 +78,24 @@ class ReplaceVideoAudio:
                 f"This audio file does not exist: {self.audio_path}"
             )
 
+    def _require_background_file(self):
+        if self.background_path is None:
+            return
+        background_file = Path(self.background_path)
+        if not background_file.exists():
+            raise AudioUnreadable(
+                "This background file does not exist: "
+                f"{self.background_path}"
+            )
+
     def _write_replaced_video(self):
-        command = [
-            "ffmpeg",
-            "-y",
-            "-i",
-            self.video_path,
-            "-i",
-            self.audio_path,
-            "-map",
-            "0:v:0",
-            "-map",
-            "1:a:0",
-            "-c:v",
-            "copy",
-            "-c:a",
-            "aac",
-            self.output_path,
-        ]
+        builder = BuildReplaceAudioCommand(
+            video_path=self.video_path,
+            audio_path=self.audio_path,
+            output_path=self.output_path,
+            background_path=self.background_path,
+        )
+        command = builder.call()
         result = run_command(command)
         if result.returncode != 0:
             remove_partial_output(self.output_path)
@@ -86,3 +105,13 @@ class ReplaceVideoAudio:
                 prefix="Could not replace the audio in this video",
             )
             raise AudioReplaceFailed(message)
+
+    def _publish_replaced(self):
+        details = {
+            "video_path": self.video_path,
+            "audio_path": self.audio_path,
+            "output_path": self.output_path,
+        }
+        if self.background_path is not None:
+            details["background_path"] = self.background_path
+        self.event_bus.publish(EVENT_VIDEO_AUDIO_REPLACED, **details)

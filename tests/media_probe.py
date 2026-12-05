@@ -58,6 +58,58 @@ def stream_duration(path, selector):
     return float(lines[0])
 
 
+def video_stream_md5(path):
+    command = [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-i",
+        str(path),
+        "-map",
+        "0:v:0",
+        "-c",
+        "copy",
+        "-f",
+        "md5",
+        "-",
+    ]
+    completed = subprocess.run(command, capture_output=True, text=True, check=True)
+    return completed.stdout.strip()
+
+
+def measure_band_rms(path, frequency, seconds):
+    low_frequency = frequency - 50
+    high_frequency = frequency + 50
+    audio_filter = (
+        f"highpass=f={low_frequency},lowpass=f={high_frequency},"
+        "astats=metadata=1:reset=0,"
+        "ametadata=print:key=lavfi.astats.Overall.RMS_level"
+    )
+    command = [
+        "ffmpeg",
+        "-hide_banner",
+        "-i",
+        str(path),
+        "-t",
+        str(seconds),
+        "-af",
+        audio_filter,
+        "-f",
+        "null",
+        "-",
+    ]
+    completed = subprocess.run(command, capture_output=True, text=True)
+    measured = None
+    for line in completed.stderr.splitlines():
+        if "RMS_level=" not in line:
+            continue
+        value_text = line.split("RMS_level=", 1)[1]
+        measured = float(value_text.strip())
+    if measured is None:
+        raise RuntimeError(completed.stderr)
+    return measured
+
+
 def _probe_stream_csv(path, selector, entries):
     command = [
         "ffprobe",

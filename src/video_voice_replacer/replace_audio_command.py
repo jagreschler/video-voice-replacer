@@ -17,6 +17,7 @@ def run_replace_audio(parsed):
         video_path=parsed.video_path,
         audio_path=parsed.audio_path,
         output_path=parsed.output_path,
+        background_path=parsed.background_path,
         event_bus=event_bus,
     )
     try:

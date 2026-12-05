@@ -62,7 +62,7 @@ def _build_parser():
         "--voice",
         dest="voice_id",
         default=XAI_TTS_VOICE_ID,
-        help="xAI voice id to speak with. The default is eve.",
+        help=f"xAI voice id to speak with. The default is {XAI_TTS_VOICE_ID}.",
     )
     speak_parser.add_argument(
         "--yes",

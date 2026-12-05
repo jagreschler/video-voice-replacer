@@ -292,7 +292,7 @@ A 404 from the speech API means xAI does not know that voice id. The message is 
 
 `--mock-voice` still skips the key, the cost question, and xAI. It does not read `--voice`. The dry-run sentence stays the same, and the cost line that names a voice is not printed, because nothing is billed and no xAI voice is used.
 
-The `--voice` default in the parser is `XAI_TTS_VOICE_ID`, the same constant the speech client uses, so the word `eve` is not written a second time. A missing or blank key is checked in one function, `require_api_key`. `BuildSpeechClient` and `run_list_voices` both call it, and both still tell the user `Set XAI_API_KEY to your xAI API key.` If the voices response is not a list the catalog can read, including JSON that is not valid, it raises `SpeechFailed` with `xAI sent back a voice list I couldn't read. Try again in a minute.` The CLI prints that line and exits 1. It does not show a traceback.
+The `--voice` default in the parser is `XAI_TTS_VOICE_ID`, the same constant the speech client uses, so the word `eve` is not written a second time. A missing or blank key is checked in one function, `require_api_key`. `BuildSpeechClient` and `run_list_voices` both call it, and both still tell the user `Set XAI_API_KEY to your xAI API key.` If the voices response is not a list the catalog can read, including JSON that is not valid, it raises `SpeechFailed` with `xAI sent back a voice list I couldn't read. Try again in a minute.` The CLI prints that line and exits 1. It does not show a traceback. The `--voice` checks live in `tests/test_speak_voice.py`, and the fake HTTP body, mock voice factory, and hello transcript each have their own file under `tests/`.
 
 ## 2026-12-05 — WAV length comes from the bytes
 

@@ -3,6 +3,7 @@ import urllib.error
 
 import pytest
 
+from tests.speech_response_body import SpeechResponseBody
 from video_voice_replacer.errors import SpeechFailed
 from video_voice_replacer.xai_speech_client import (
     XAI_TTS_URL,
@@ -53,7 +54,7 @@ def test_synthesize_sends_the_chosen_voice(monkeypatch):
     def capture(request, timeout=None):
         payload_text = request.data.decode("utf-8")
         seen["payload"] = json.loads(payload_text)
-        return _ResponseBody(wav_bytes)
+        return SpeechResponseBody(wav_bytes)
 
     monkeypatch.setattr(
         "video_voice_replacer.xai_speech_client.urllib.request.urlopen",
@@ -85,17 +86,3 @@ def test_unknown_voice_names_the_voices_command(monkeypatch):
 
     with pytest.raises(SpeechFailed, match="video-voice-replacer voices"):
         client.synthesize("hello")
-
-
-class _ResponseBody:
-    def __init__(self, body):
-        self.body = body
-
-    def read(self):
-        return self.body
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, exc_type, exc, traceback):
-        return False

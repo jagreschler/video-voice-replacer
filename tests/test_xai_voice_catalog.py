@@ -3,6 +3,7 @@ import urllib.error
 
 import pytest
 
+from tests.speech_response_body import SpeechResponseBody
 from video_voice_replacer.errors import SpeechFailed
 from video_voice_replacer.xai_voice_catalog import XaiVoiceCatalog
 
@@ -19,7 +20,7 @@ def test_catalog_reads_each_voice(monkeypatch):
         seen["method"] = request.get_method()
         seen["authorization"] = request.get_header("Authorization")
         body = json.dumps({"voices": voices}).encode("utf-8")
-        return _ResponseBody(body)
+        return SpeechResponseBody(body)
 
     monkeypatch.setattr(
         "video_voice_replacer.xai_voice_catalog.urllib.request.urlopen",
@@ -72,17 +73,3 @@ def test_catalog_network_failure(monkeypatch):
 
     with pytest.raises(SpeechFailed, match="Could not reach xAI"):
         catalog.list_voices()
-
-
-class _ResponseBody:
-    def __init__(self, body):
-        self.body = body
-
-    def read(self):
-        return self.body
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, exc_type, exc, traceback):
-        return False

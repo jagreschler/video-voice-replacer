@@ -2,6 +2,7 @@ import json
 import urllib.error
 import urllib.request
 
+from tests.speech_response_body import SpeechResponseBody
 from video_voice_replacer.cli import main
 
 
@@ -18,7 +19,7 @@ def test_voices_prints_each_voice(monkeypatch, capsys):
         seen["method"] = request.get_method()
         seen["authorization"] = request.get_header("Authorization")
         body = json.dumps({"voices": voices}).encode("utf-8")
-        return _ResponseBody(body)
+        return SpeechResponseBody(body)
 
     monkeypatch.setattr(urllib.request, "urlopen", succeed)
 
@@ -120,7 +121,7 @@ def test_voices_malformed_json_exits_without_a_traceback(monkeypatch, capsys):
     monkeypatch.setenv("XAI_API_KEY", "test-key")
 
     def succeed(request, timeout=None):
-        return _ResponseBody(b"this is not json")
+        return SpeechResponseBody(b"this is not json")
 
     monkeypatch.setattr(urllib.request, "urlopen", succeed)
 
@@ -150,17 +151,3 @@ def test_voices_network_failure_exits(monkeypatch, capsys):
     assert exit_code == 1
     assert "Could not reach xAI" in captured.err
     assert captured.out == ""
-
-
-class _ResponseBody:
-    def __init__(self, body):
-        self.body = body
-
-    def read(self):
-        return self.body
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, exc_type, exc, traceback):
-        return False

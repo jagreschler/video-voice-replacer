@@ -6,11 +6,13 @@ from video_voice_replacer.errors import (
     MissingFfmpeg,
     NoAudioTrack,
     TranscriptionFailed,
+    TranscriptUnreadable,
     VideoUnreadable,
 )
 from video_voice_replacer.events import EventBus
 from video_voice_replacer.extract_audio import ExtractAudio
 from video_voice_replacer.transcribe_speech import TranscribeSpeech
+from video_voice_replacer.transcript_file import read_transcript
 from video_voice_replacer.whisper_transcriber import WhisperTranscriber
 
 
@@ -44,6 +46,11 @@ def _build_parser():
     )
     transcribe_parser.add_argument("audio_path")
     transcribe_parser.add_argument("output_path")
+    edit_parser = subparsers.add_parser(
+        "edit",
+        help="Open a window to fix the words in a transcript.",
+    )
+    edit_parser.add_argument("transcript_path")
     return parser
 
 
@@ -79,7 +86,26 @@ def _run_transcribe_speech(parsed):
     return 0
 
 
+def _run_edit_transcript(parsed):
+    event_bus = EventBus()
+    try:
+        segments = read_transcript(parsed.transcript_path)
+    except TranscriptUnreadable as error:
+        print(error, file=sys.stderr)
+        return 1
+    from video_voice_replacer.transcript_editor import TranscriptEditor
+
+    editor = TranscriptEditor(
+        segments=segments,
+        output_path=parsed.transcript_path,
+        event_bus=event_bus,
+    )
+    editor.show()
+    return 0
+
+
 COMMAND_RUNNERS = {
     "extract-audio": _run_extract_audio,
     "transcribe": _run_transcribe_speech,
+    "edit": _run_edit_transcript,
 }

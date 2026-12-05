@@ -39,3 +39,33 @@ This repository uses [git flow](https://www.atlassian.com/git/tutorials/comparin
 ### One command class per step
 
 `ExtractAudio` takes `video_path`, `output_path`, and `event_bus` as keyword arguments and does the work in `call()`. The CLI only parses arguments, creates the bus, and calls that method. `main` returns that result directly. argparse already requires the `extract-audio` subcommand, so there is no second return for a missing command. Tests call the same method, so they do not depend on the wording of the source code.
+
+## 2026-12-05 — Transcribe speech
+
+### faster-whisper, on this computer
+
+`WhisperTranscriber` uses the `faster-whisper` package and its `base` model. faster-whisper is a local copy of OpenAI's Whisper speech-to-text model. It runs on the CPU (`device="cpu"`, `compute_type="int8"`), so this step does not need a graphics card, an account, or a paid API. The first transcribe downloads the model files. Later runs reuse them.
+
+`faster-whisper` 1.2.1 reads the WAV through PyAV, the `av` package. That release asks PyAV to ignore broken metadata. PyAV 19 removed the option, so transcription crashes on every file. The project also depends on `av>=11,<19`, which keeps a PyAV that still accepts the option. A later faster-whisper release can drop that upper bound.
+
+Whisper's result is a list of segments. A segment is one stretch of speech: `start` and `end` are seconds from the beginning of the audio, and `text` is the words spoken in that stretch. Step 3 edits that text. Step 5 needs the times so the new voice lines up with the picture. The class copies each Whisper segment into a `TranscriptSegment` and strips the extra space Whisper leaves on the text. If PyAV says the data is not audio, the class raises `AudioUnreadable`. It does not sort the segments, write the file, or publish an event.
+
+Tests never construct a real `WhisperModel`. `tests/conftest.py` sets `HF_HUB_OFFLINE` for every test, so pytest cannot download the model. The mapping test swaps in a fake model. A real transcribe is a manual run, not part of CI.
+
+### The transcriber is injected
+
+`TranscribeSpeech` takes `transcriber` as a keyword argument, the same way it takes `event_bus`. The CLI builds a `WhisperTranscriber` and passes it in. Tests pass an object with a `transcribe` method that returns prepared segments. The command writes every segment to JSON in time order, then publishes `EVENT_SPEECH_TRANSCRIBED` on the bus it was given. The command does not choose a speech engine, and the tests do not need the model.
+
+A missing file and a file that cannot be opened say the audio cannot be read (a missing file says it does not exist). `AudioUnreadable` from the transcriber is passed through unchanged. Any other failure, such as a model download, running out of memory, or a bug, raises `TranscriptionFailed`. The message is `Could not transcribe <path>: <reason>`. The CLI prints that message and exits 1. It does not describe those failures as a bad audio file.
+
+### Command dispatch
+
+`COMMAND_RUNNERS` maps each subcommand name to the function that runs it. `main` looks up the name in its own variable, then calls that function with the parsed arguments. Adding a later step is a new parser and one new entry in the table. `main` does not grow a branch per command.
+
+### Engine errors stay in the engine
+
+`TranscribeSpeech` does not import PyAV and does not know which speech engine it was given. `WhisperTranscriber` is the place that turns PyAV's invalid-data error into `AudioUnreadable` ("Could not read this audio file"). The command and the CLI only see that message.
+
+### The transcript file
+
+The file is a JSON list, written as UTF-8. Each item has `start`, `end`, and `text`. An audio file with no speech still writes `[]`, and the event is still published, because "nothing was said" is a finished transcript.

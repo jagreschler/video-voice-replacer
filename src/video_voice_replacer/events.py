@@ -1,4 +1,5 @@
 EVENT_AUDIO_EXTRACTED = "audio_extracted"
+EVENT_SPEECH_TRANSCRIBED = "speech_transcribed"
 
 
 class EventBus:

@@ -1,15 +1,24 @@
 import argparse
 import sys
 
-from video_voice_replacer.errors import MissingFfmpeg, NoAudioTrack, VideoUnreadable
+from video_voice_replacer.errors import (
+    AudioUnreadable,
+    MissingFfmpeg,
+    NoAudioTrack,
+    TranscriptionFailed,
+    VideoUnreadable,
+)
 from video_voice_replacer.events import EventBus
 from video_voice_replacer.extract_audio import ExtractAudio
+from video_voice_replacer.transcribe_speech import TranscribeSpeech
+from video_voice_replacer.whisper_transcriber import WhisperTranscriber
 
 
 def main(arguments=None):
     parser = _build_parser()
     parsed = parser.parse_args(arguments)
-    return _run_extract_audio(parsed.video_path, parsed.output_path)
+    runner = COMMAND_RUNNERS[parsed.command_name]
+    return runner(parsed)
 
 
 def console_main():
@@ -29,14 +38,20 @@ def _build_parser():
     )
     extract_parser.add_argument("video_path")
     extract_parser.add_argument("output_path")
+    transcribe_parser = subparsers.add_parser(
+        "transcribe",
+        help="Write a timed transcript of the speech in a WAV file.",
+    )
+    transcribe_parser.add_argument("audio_path")
+    transcribe_parser.add_argument("output_path")
     return parser
 
 
-def _run_extract_audio(video_path, output_path):
+def _run_extract_audio(parsed):
     event_bus = EventBus()
     command = ExtractAudio(
-        video_path=video_path,
-        output_path=output_path,
+        video_path=parsed.video_path,
+        output_path=parsed.output_path,
         event_bus=event_bus,
     )
     try:
@@ -45,3 +60,26 @@ def _run_extract_audio(video_path, output_path):
         print(error, file=sys.stderr)
         return 1
     return 0
+
+
+def _run_transcribe_speech(parsed):
+    event_bus = EventBus()
+    transcriber = WhisperTranscriber()
+    command = TranscribeSpeech(
+        audio_path=parsed.audio_path,
+        output_path=parsed.output_path,
+        event_bus=event_bus,
+        transcriber=transcriber,
+    )
+    try:
+        command.call()
+    except (AudioUnreadable, TranscriptionFailed) as error:
+        print(error, file=sys.stderr)
+        return 1
+    return 0
+
+
+COMMAND_RUNNERS = {
+    "extract-audio": _run_extract_audio,
+    "transcribe": _run_transcribe_speech,
+}

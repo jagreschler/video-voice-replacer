@@ -8,3 +8,11 @@ class NoAudioTrack(Exception):
 
 class VideoUnreadable(Exception):
     pass
+
+
+class AudioUnreadable(Exception):
+    pass
+
+
+class TranscriptionFailed(Exception):
+    pass

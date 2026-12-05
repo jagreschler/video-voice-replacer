@@ -1,8 +1,6 @@
-import array
-import wave
-
+from tests.audio_probe import peak, read_samples, rising_crossings, slice_seconds
 from tests.media_probe import measure_duration
-from video_voice_replacer.mock_speech_client import MOCK_SAMPLE_RATE, MockSpeechClient
+from video_voice_replacer.mock_speech_client import MockSpeechClient
 from video_voice_replacer.cli import main
 from video_voice_replacer.events import EVENT_SPEECH_SYNTHESIZED, EventBus
 from video_voice_replacer.speak_transcript import SpeakTranscript
@@ -77,8 +75,17 @@ def test_segments_land_at_their_start_times(tmp_path):
     command.call()
 
     duration = measure_duration(output_path)
+    samples, sample_rate = read_samples(output_path)
+    first_line = slice_seconds(samples, sample_rate, 0.05, 0.25)
+    gap = slice_seconds(samples, sample_rate, 0.6, 0.9)
+    second_line = slice_seconds(samples, sample_rate, 1.05, 1.25)
     assert speech_client.texts == ["one", "two"]
     assert duration >= 2.5
+    assert peak(first_line) > 3000
+    assert peak(gap) == 0
+    assert peak(second_line) > 3000
+    assert rising_crossings(first_line) > 20
+    assert rising_crossings(second_line) > 20
 
 
 def test_speech_synthesized_fires_after_the_file_exists(tmp_path):
@@ -129,29 +136,26 @@ def test_a_long_clip_keeps_every_frame_and_warns(tmp_path, monkeypatch, capsys):
     )
 
     captured = capsys.readouterr()
-    frame_count = round(1.6 * MOCK_SAMPLE_RATE)
     duration = measure_duration(output_path)
+    samples, sample_rate = read_samples(output_path)
+    early = slice_seconds(samples, sample_rate, 5.2, 5.6)
+    still_first = slice_seconds(samples, sample_rate, 6.1, 6.5)
+    second = slice_seconds(samples, sample_rate, 6.9, 7.3)
+    before = slice_seconds(samples, sample_rate, 4.0, 5.0)
+    early_crossings = rising_crossings(early)
+    still_crossings = rising_crossings(still_first)
+    second_crossings = rising_crossings(second)
+    pitch_ratio = max(early_crossings, second_crossings) / min(early_crossings, second_crossings)
     assert exit_code == 0
-    assert _count_marker(output_path, 1000) == frame_count
-    assert _count_marker(output_path, 2000) == frame_count
+    assert peak(before) == 0
+    assert peak(early) > 3000
+    assert peak(still_first) > 3000
+    assert peak(second) > 3000
+    assert abs(early_crossings - still_crossings) < early_crossings * 0.25
+    assert pitch_ratio > 1.2
     assert duration >= 1.6 + 1.6
     assert "Line at 0:05.1 ran long; later lines shifted by 0.8s." in captured.out
 
 
 def _accept(*, character_count, estimated_dollars):
     return True
-
-
-def _count_marker(path, marker):
-    wav_file = wave.open(str(path), "rb")
-    try:
-        frames = wav_file.readframes(wav_file.getnframes())
-    finally:
-        wav_file.close()
-    samples = array.array("h")
-    samples.frombytes(frames)
-    count = 0
-    for sample in samples:
-        if sample == marker:
-            count = count + 1
-    return count

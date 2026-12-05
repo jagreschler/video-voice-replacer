@@ -179,3 +179,15 @@ A missing `ffmpeg` program raises `MissingFfmpeg`. A missing video or a missing 
 Starting FFmpeg first lived inside `extract_audio.py`. The replace step then had to import that module just to run the same program, and both files kept their own copy of the failure sentence and the half-written-file cleanup. `run_command`, `read_failure_message`, and `remove_partial_output` now live in `ffmpeg_runner.py`. Extract and replace import them from there. Neither command imports the other.
 
 `read_failure_message` takes `prefix` as a keyword argument. Extract passes `Could not read this video`. Replace passes `Could not replace the audio in this video`. The rest of the sentence is the file path, plus FFmpeg's last line when FFmpeg printed one. The words a person sees stay the same. The function names have no leading underscore because other modules import them.
+
+## 2026-12-05 — Audible mock voice
+
+### A sine tone instead of a flat sample
+
+`MockSpeechClient` used to fill each line with one constant sample value. That value was a marker so tests could tell one line from the next. A constant value is direct current. The speaker cone does not move, so the WAV is silent. Jason ran `speak --mock-voice` on a real clip and heard nothing.
+
+Each line is now a sine wave, about 440 Hz, lasting 0.4 seconds, at a moderate volume that does not reach the top of the 16-bit range. The first and last few milliseconds ramp the volume down to zero so the tone does not click. The next line uses a higher pitch, so two beeps in a row are easy to tell apart. The file is still 16 kHz, mono, 16-bit. `synthesize` still returns WAV bytes, and the client still records `texts`.
+
+The flat markers are gone. A tone cannot also be one constant sample, and the tests now check that a clip is loud, that it crosses zero, and that each beep sits at its line's start. A free run can be played: each beep lands where that spoken line starts.
+
+Those sample checks share `tests/audio_probe.py`, the same way other tests share `tests/media_probe.py`.

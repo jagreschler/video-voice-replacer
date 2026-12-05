@@ -2,7 +2,7 @@ import av
 from faster_whisper import WhisperModel
 
 from video_voice_replacer.errors import AudioUnreadable
-from video_voice_replacer.transcript_segment import TranscriptSegment
+from video_voice_replacer.sentence_splitter import TranscriptWord, split_into_sentences
 
 
 class WhisperTranscriber:
@@ -24,14 +24,26 @@ class WhisperTranscriber:
             device="cpu",
             compute_type="int8",
         )
-        whisper_segments, _transcription_info = model.transcribe(str(audio_path))
-        segments = []
-        for whisper_segment in whisper_segments:
-            text = whisper_segment.text.strip()
-            segment = TranscriptSegment(
-                start=float(whisper_segment.start),
-                end=float(whisper_segment.end),
-                text=text,
-            )
-            segments.append(segment)
+        whisper_segments, _transcription_info = model.transcribe(
+            str(audio_path),
+            word_timestamps=True,
+        )
+        words = _words_from_segments(whisper_segments)
+        segments = split_into_sentences(words)
         return segments
+
+
+def _words_from_segments(whisper_segments):
+    words = []
+    for whisper_segment in whisper_segments:
+        segment_words = whisper_segment.words
+        if segment_words is None:
+            continue
+        for whisper_word in segment_words:
+            word = TranscriptWord(
+                start=float(whisper_word.start),
+                end=float(whisper_word.end),
+                text=whisper_word.word,
+            )
+            words.append(word)
+    return words

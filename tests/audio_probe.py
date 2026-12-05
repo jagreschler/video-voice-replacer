@@ -2,6 +2,19 @@ import array
 import io
 import wave
 
+from video_voice_replacer.wav_file import encode_wav
+
+
+def constant_wav_bytes(sample, frame_count=160, sample_rate=16000):
+    frames = array.array("h", [sample] * frame_count)
+    wav_bytes = encode_wav(
+        frames=frames.tobytes(),
+        channel_count=1,
+        sample_width=2,
+        sample_rate=sample_rate,
+    )
+    return wav_bytes
+
 
 def read_samples(path):
     wav_file = wave.open(str(path), "rb")

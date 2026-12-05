@@ -32,3 +32,7 @@ class OutputMatchesInput(Exception):
 
 class AudioReplaceFailed(Exception):
     pass
+
+
+class VoiceSeparationFailed(Exception):
+    pass

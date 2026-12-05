@@ -2,7 +2,7 @@
 
 Replaces the speech in a video with a new AI voice.
 
-This version does five steps: it copies the audio track out of a video and saves it as a WAV file, writes a timed transcript of the speech in that WAV, opens a window so you can fix the words, speaks those words in a new voice, then puts that voice back into a copy of the video.
+This version copies the audio track out of a video and saves it as a WAV file, splits that WAV into the voice and the background, writes a timed transcript of the speech, opens a window so you can fix the words, speaks those words in a new voice, then puts that voice back into a copy of the video. The split is what a later step will use to keep the original background under the new voice. `replace-audio` still replaces the whole sound track.
 
 ## Install
 
@@ -35,6 +35,16 @@ video-voice-replacer extract-audio input.mp4 output.wav
 ```
 
 `output.wav` is the audio track from `input.mp4`. If `ffmpeg` is missing, or the video has no audio track, the command prints an error and exits with status 1.
+
+## Separate the voice
+
+```bash
+video-voice-replacer separate-voice input.wav --voice voice.wav --background background.wav
+```
+
+`voice.wav` is the speech from `input.wav`. `background.wav` is everything else: music, noise, and any sound that is not the voice. Both files are written, or neither is. If the audio file is missing or cannot be read, or the two output paths are the same file, or an output path is the input file, the command prints a short error and exits with status 1. Nothing is left half-written.
+
+The first run downloads the Demucs `htdemucs` model (free, on this computer, no API key, about 80 MB). Later runs reuse it. The tests use a fake separator, so they do not download it.
 
 ## Transcribe speech
 
@@ -99,4 +109,4 @@ video-voice-replacer replace-audio input.mp4 voice.wav -o output.mp4
 pytest
 ```
 
-The tests build tiny videos and WAV files with FFmpeg on the fly, so you do not need to commit any media files. They pass a fake transcriber, so they do not download the Whisper model.
+The tests build tiny videos and WAV files with FFmpeg on the fly, so you do not need to commit any media files. They pass a fake transcriber and a fake voice separator, so they do not download the Whisper model or the Demucs model.

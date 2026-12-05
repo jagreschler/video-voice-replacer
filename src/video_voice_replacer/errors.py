@@ -16,3 +16,7 @@ class AudioUnreadable(Exception):
 
 class TranscriptionFailed(Exception):
     pass
+
+
+class TranscriptUnreadable(Exception):
+    pass

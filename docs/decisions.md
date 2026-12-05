@@ -69,3 +69,19 @@ A missing file and a file that cannot be opened say the audio cannot be read (a 
 ### The transcript file
 
 The file is a JSON list, written as UTF-8. Each item has `start`, `end`, and `text`. An audio file with no speech still writes `[]`, and the event is still published, because "nothing was said" is a finished transcript.
+
+## 2026-12-05 — Edit transcript
+
+### Tkinter, the window that ships with Python
+
+The editor is a Tkinter window. Tkinter is Python's standard GUI library. It draws windows on the screen, and it comes with Python, so this step does not add a package to install. Jason runs `video-voice-replacer edit transcript.json` with the same Python he already has. On Ubuntu and Debian the window pieces are sometimes split into the `python3-tk` package. That is still the standard library, not a new dependency of this project.
+
+A widget is one control in that window. Each segment is a row: a label widget shows the time range (for example `0:02.4 to 0:05.1`), and an entry widget holds the words. The label is read-only. The entry can be edited. Save is a button widget.
+
+### The view stays thin
+
+`TranscriptEditor` only builds the widgets and, when Save is clicked, reads the text now in each entry. It does not turn segments into JSON and it does not publish an event. It creates a `SaveTranscript` command (`output_path`, `segments`, `event_bus`) and calls it. `SaveTranscript` writes the file and then publishes `EVENT_TRANSCRIPT_SAVED`. That command does not import Tkinter. The start and end on each segment stay the ones loaded from the file. Only the text comes from the entries.
+
+`write_transcript` is the one place that writes the JSON list of `start`, `end`, and `text`. `TranscribeSpeech` and `SaveTranscript` both call it, so the file from either step has the same shape. `read_transcript` loads that file back into `TranscriptSegment`s. A missing file and a file that is not that list raise `TranscriptUnreadable`. The CLI prints the message and exits 1. It does not open the window.
+
+The one GUI test builds the window, edits one entry, clicks Save, and reads the file. CI installs `xvfb` and runs pytest with `xvfb-run`, which is a fake screen. With no display, that test skips.

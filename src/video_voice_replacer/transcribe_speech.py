@@ -1,8 +1,8 @@
-import json
 from pathlib import Path
 
 from video_voice_replacer.errors import AudioUnreadable, TranscriptionFailed
 from video_voice_replacer.events import EVENT_SPEECH_TRANSCRIBED
+from video_voice_replacer.transcript_file import write_transcript
 
 
 class TranscribeSpeech:
@@ -16,7 +16,7 @@ class TranscribeSpeech:
         self._require_readable_audio()
         segments = self._read_segments()
         ordered_segments = sorted(segments, key=_segment_time)
-        self._write_transcript(ordered_segments)
+        write_transcript(self.output_path, ordered_segments)
         self.event_bus.publish(
             EVENT_SPEECH_TRANSCRIBED,
             audio_path=self.audio_path,
@@ -47,20 +47,6 @@ class TranscribeSpeech:
                 f"Could not transcribe {self.audio_path}: {error}"
             ) from error
         return segments
-
-    def _write_transcript(self, segments):
-        records = []
-        for segment in segments:
-            record = {
-                "start": segment.start,
-                "end": segment.end,
-                "text": segment.text,
-            }
-            records.append(record)
-        transcript_text = json.dumps(records, indent=2, ensure_ascii=False)
-        transcript_text = transcript_text + "\n"
-        output_file = Path(self.output_path)
-        output_file.write_text(transcript_text, encoding="utf-8")
 
 
 def _segment_time(segment):

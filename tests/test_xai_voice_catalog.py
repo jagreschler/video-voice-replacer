@@ -4,10 +4,7 @@ import urllib.error
 import pytest
 
 from video_voice_replacer.errors import SpeechFailed
-from video_voice_replacer.xai_voice_catalog import (
-    XAI_TTS_VOICES_URL,
-    XaiVoiceCatalog,
-)
+from video_voice_replacer.xai_voice_catalog import XaiVoiceCatalog
 
 
 def test_catalog_reads_each_voice(monkeypatch):
@@ -35,7 +32,6 @@ def test_catalog_reads_each_voice(monkeypatch):
     pairs = []
     for voice in listed:
         pairs.append((voice.voice_id, voice.name))
-    assert seen["url"] == XAI_TTS_VOICES_URL
     assert seen["url"] == "https://api.x.ai/v1/tts/voices"
     assert seen["method"] == "GET"
     assert seen["authorization"] == "Bearer test-key"

@@ -8,6 +8,7 @@ from video_voice_replacer.replace_audio_command import run_replace_audio
 from video_voice_replacer.separate_voice_command import run_separate_voice
 from video_voice_replacer.speak_command import run_speak
 from video_voice_replacer.transcribe_command import run_transcribe
+from video_voice_replacer.xai_speech_client import XAI_TTS_VOICE_ID
 
 
 def main(arguments=None, *, build_speech_client=None):
@@ -60,7 +61,7 @@ def _build_parser():
     speak_parser.add_argument(
         "--voice",
         dest="voice_id",
-        default="eve",
+        default=XAI_TTS_VOICE_ID,
         help="xAI voice id to speak with. The default is eve.",
     )
     speak_parser.add_argument(

@@ -116,6 +116,26 @@ def test_voices_forbidden_key_exits(monkeypatch, capsys):
     assert "rejected the API key" in captured.err
 
 
+def test_voices_malformed_json_exits_without_a_traceback(monkeypatch, capsys):
+    monkeypatch.setenv("XAI_API_KEY", "test-key")
+
+    def succeed(request, timeout=None):
+        return _ResponseBody(b"this is not json")
+
+    monkeypatch.setattr(urllib.request, "urlopen", succeed)
+
+    exit_code = main(["voices"])
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert captured.err == (
+        "xAI sent back a voice list I couldn't read. Try again in a minute.\n"
+    )
+    assert "Traceback" not in captured.err
+    assert "Traceback" not in captured.out
+    assert captured.out == ""
+
+
 def test_voices_network_failure_exits(monkeypatch, capsys):
     monkeypatch.setenv("XAI_API_KEY", "test-key")
 

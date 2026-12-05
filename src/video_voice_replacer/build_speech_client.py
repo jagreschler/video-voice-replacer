@@ -1,5 +1,5 @@
-from video_voice_replacer.errors import SpeechFailed
 from video_voice_replacer.mock_speech_client import MockSpeechClient
+from video_voice_replacer.require_api_key import require_api_key
 from video_voice_replacer.xai_speech_client import XAI_TTS_VOICE_ID, XaiSpeechClient
 
 
@@ -13,10 +13,6 @@ class BuildSpeechClient:
         if self.mock_voice:
             client = MockSpeechClient()
             return client
-        if self.api_key is None:
-            raise SpeechFailed("Set XAI_API_KEY to your xAI API key.")
-        stripped = self.api_key.strip()
-        if stripped == "":
-            raise SpeechFailed("Set XAI_API_KEY to your xAI API key.")
+        stripped = require_api_key(self.api_key)
         client = XaiSpeechClient(api_key=stripped, voice_id=self.voice_id)
         return client

@@ -1,5 +1,7 @@
+import av
 from faster_whisper import WhisperModel
 
+from video_voice_replacer.errors import AudioUnreadable
 from video_voice_replacer.transcript_segment import TranscriptSegment
 
 
@@ -8,6 +10,15 @@ class WhisperTranscriber:
         self.model_name = model_name
 
     def transcribe(self, audio_path):
+        try:
+            segments = self._read_whisper_segments(audio_path)
+        except av.error.InvalidDataError as error:
+            raise AudioUnreadable(
+                f"Could not read this audio file: {audio_path}"
+            ) from error
+        return segments
+
+    def _read_whisper_segments(self, audio_path):
         model = WhisperModel(
             self.model_name,
             device="cpu",

@@ -1,8 +1,7 @@
 import json
 
-import av
-
 from video_voice_replacer.cli import main
+from video_voice_replacer.errors import AudioUnreadable
 from video_voice_replacer.transcript_segment import TranscriptSegment
 
 
@@ -108,9 +107,8 @@ def test_transcribe_reports_an_unreadable_audio_file(speech_audio, tmp_path, cap
 def test_transcribe_reports_audio_that_is_not_audio(speech_audio, tmp_path, capsys, monkeypatch):
     class UndecodableTranscriber:
         def transcribe(self, audio_path):
-            raise av.error.InvalidDataError(
-                1094995529,
-                "Invalid data found when processing input",
+            raise AudioUnreadable(
+                f"Could not read this audio file: {audio_path}"
             )
 
     monkeypatch.setattr(

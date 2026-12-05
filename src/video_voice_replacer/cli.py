@@ -17,9 +17,8 @@ from video_voice_replacer.whisper_transcriber import WhisperTranscriber
 def main(arguments=None):
     parser = _build_parser()
     parsed = parser.parse_args(arguments)
-    if parsed.command_name == "extract-audio":
-        return _run_extract_audio(parsed.video_path, parsed.output_path)
-    return _run_transcribe_speech(parsed.audio_path, parsed.output_path)
+    runner = COMMAND_RUNNERS[parsed.command_name]
+    return runner(parsed)
 
 
 def console_main():
@@ -48,11 +47,11 @@ def _build_parser():
     return parser
 
 
-def _run_extract_audio(video_path, output_path):
+def _run_extract_audio(parsed):
     event_bus = EventBus()
     command = ExtractAudio(
-        video_path=video_path,
-        output_path=output_path,
+        video_path=parsed.video_path,
+        output_path=parsed.output_path,
         event_bus=event_bus,
     )
     try:
@@ -63,12 +62,12 @@ def _run_extract_audio(video_path, output_path):
     return 0
 
 
-def _run_transcribe_speech(audio_path, output_path):
+def _run_transcribe_speech(parsed):
     event_bus = EventBus()
     transcriber = WhisperTranscriber()
     command = TranscribeSpeech(
-        audio_path=audio_path,
-        output_path=output_path,
+        audio_path=parsed.audio_path,
+        output_path=parsed.output_path,
         event_bus=event_bus,
         transcriber=transcriber,
     )
@@ -78,3 +77,9 @@ def _run_transcribe_speech(audio_path, output_path):
         print(error, file=sys.stderr)
         return 1
     return 0
+
+
+COMMAND_RUNNERS = {
+    "extract-audio": _run_extract_audio,
+    "transcribe": _run_transcribe_speech,
+}

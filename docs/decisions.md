@@ -170,6 +170,12 @@ The new voice can be shorter than the video. The output still holds every frame 
 
 The command refuses when the output path is the input video. The check treats two spellings of one path, a symlink to the input, and a hard link to the input as the same file. The input bytes stay as they were. FFmpeg starts only after that check. `-y` lets a later run replace a different output file.
 
-### The same FFmpeg runner
+### Failures
 
-`run_command` in `extract_audio.py` is the function that starts `ffmpeg` and `ffprobe`. `ReplaceVideoAudio` calls that function. The name has no leading underscore because another module imports it. A missing `ffmpeg` program still raises `MissingFfmpeg` with the same message as extract. A missing video or a missing voice says that file does not exist. Any other FFmpeg failure raises `AudioReplaceFailed` and includes FFmpeg's own last line. A half-written output file is removed. `EVENT_VIDEO_AUDIO_REPLACED` is published only after the new file is written.
+A missing `ffmpeg` program raises `MissingFfmpeg`. A missing video or a missing voice says that file does not exist. Any other FFmpeg failure raises `AudioReplaceFailed` and includes FFmpeg's own last line. A half-written output file is removed. `EVENT_VIDEO_AUDIO_REPLACED` is published only after the new file is written. The functions that start FFmpeg and build that message live in `ffmpeg_runner.py`.
+
+## 2026-12-05 — Shared FFmpeg runner
+
+Starting FFmpeg first lived inside `extract_audio.py`. The replace step then had to import that module just to run the same program, and both files kept their own copy of the failure sentence and the half-written-file cleanup. `run_command`, `read_failure_message`, and `remove_partial_output` now live in `ffmpeg_runner.py`. Extract and replace import them from there. Neither command imports the other.
+
+`read_failure_message` takes `prefix` as a keyword argument. Extract passes `Could not read this video`. Replace passes `Could not replace the audio in this video`. The rest of the sentence is the file path, plus FFmpeg's last line when FFmpeg printed one. The words a person sees stay the same. The function names have no leading underscore because other modules import them.

@@ -7,7 +7,11 @@ from video_voice_replacer.errors import (
     VideoUnreadable,
 )
 from video_voice_replacer.events import EVENT_VIDEO_AUDIO_REPLACED
-from video_voice_replacer.extract_audio import run_command
+from video_voice_replacer.ffmpeg_runner import (
+    read_failure_message,
+    remove_partial_output,
+    run_command,
+)
 
 
 class ReplaceVideoAudio:
@@ -75,21 +79,10 @@ class ReplaceVideoAudio:
         ]
         result = run_command(command)
         if result.returncode != 0:
-            _remove_partial_output(self.output_path)
-            message = _read_failure_message(self.video_path, result.stderr)
+            remove_partial_output(self.output_path)
+            message = read_failure_message(
+                self.video_path,
+                result.stderr,
+                prefix="Could not replace the audio in this video",
+            )
             raise AudioReplaceFailed(message)
-
-
-def _read_failure_message(video_path, stderr):
-    stderr_text = stderr.strip()
-    lines = stderr_text.splitlines()
-    if len(lines) == 0:
-        return f"Could not replace the audio in this video: {video_path}"
-    detail = lines[-1]
-    return f"Could not replace the audio in this video: {video_path} ({detail})"
-
-
-def _remove_partial_output(output_path):
-    path = Path(output_path)
-    if path.is_file():
-        path.unlink()

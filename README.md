@@ -83,6 +83,19 @@ A window opens with one row per segment. The time range is shown and cannot be e
 
 The window uses Tkinter, which comes with Python. On Ubuntu or Debian, if Python says `tkinter` is missing, install it with `sudo apt install python3-tk`.
 
+## List voices
+
+xAI has several built-in voices. This command prints one line for each voice: the voice id, then the name. Listing is free. It does not ask a cost question, and it does not speak.
+
+```bash
+export XAI_API_KEY="paste-your-key-here"
+video-voice-replacer voices
+```
+
+A line looks like `eve  Eve`. That is the voice id, two spaces, then the name. The id is the word you pass to `speak --voice`. The name is the label xAI gives that voice.
+
+If `XAI_API_KEY` is missing or blank, the command prints a short error and exits 1. It does not call xAI. If xAI rejects the key, or the network fails, the command prints a short error and exits 1.
+
 ## Speak transcript
 
 xAI charges for this step. The price is **$15 per 1,000,000 characters**. The command counts every character in the transcript, prints that count and the estimated cost in dollars, and asks `Continue? [y/N]` before it sends anything. Type `y` or `yes` to go ahead. Any other answer cancels: nothing is sent, no WAV is written, and the command exits 0.
@@ -96,21 +109,36 @@ video-voice-replacer speak transcript.json new-voice.wav
 
 If `XAI_API_KEY` is missing or blank, the command prints a short error and exits 1. It does not ask the cost question and it does not call xAI.
 
+`--voice` picks which xAI voice speaks. The default is `eve`, which is the voice this command used before `--voice` existed. The cost lines name that voice before the character count. For a 5-character transcript spoken as `ara`, they look like this:
+
+```text
+Voice: ara
+5 characters
+Estimated cost: $0.000075
+Continue? [y/N]
+```
+
+```bash
+video-voice-replacer speak transcript.json new-voice.wav --voice ara
+```
+
+xAI treats voice ids as the same regardless of capital letters, so `ara`, `Ara`, and `ARA` are one voice. The command sends the id you typed. If xAI says that voice does not exist, the command prints a short error that tells you to run `video-voice-replacer voices`, and it exits 1. No WAV is written.
+
 `new-voice.wav` places each line at the `start` time from the transcript. The gaps between lines are silence. The file lasts at least until the last segment's `end`. If a line's audio runs past the next line's start, the later line moves forward so no words are cut off, and the command prints a short warning.
 
-`--mock-voice` is a free dry run. It does not read `XAI_API_KEY`, does not ask the cost question, and does not call xAI. It prints `Free dry run. No speech is sent to xAI.` and writes a stand-in WAV so you can see the timing.
+`--mock-voice` is a free dry run. It does not read `XAI_API_KEY`, does not ask the cost question, and does not call xAI. It also ignores `--voice`. It prints `Free dry run. No speech is sent to xAI.` and writes a stand-in WAV so you can see the timing.
 
 ```bash
 video-voice-replacer speak transcript.json new-voice.wav --mock-voice
 ```
 
-`--yes` skips the question for scripts. It still prints the character count and the estimated cost, and it still needs `XAI_API_KEY` unless you also pass `--mock-voice`.
+`--yes` skips the question for scripts. It still prints the voice, the character count, and the estimated cost, and it still needs `XAI_API_KEY` unless you also pass `--mock-voice`.
 
 ```bash
 video-voice-replacer speak transcript.json new-voice.wav --yes
 ```
 
-The speech API is [xAI text-to-speech](https://docs.x.ai/developers/model-capabilities/audio/text-to-speech). This command uses the `eve` voice and asks for a WAV file.
+The speech API is [xAI text-to-speech](https://docs.x.ai/developers/model-capabilities/audio/text-to-speech). `voices` reads the built-in list from that API. `speak` asks for a WAV file in the voice you chose, or `eve` when you do not choose.
 
 ## Replace audio
 

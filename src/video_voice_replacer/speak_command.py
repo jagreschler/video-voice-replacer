@@ -14,12 +14,14 @@ from video_voice_replacer.wav_timeline import format_line_shift
 
 
 def run_speak(parsed, build_speech_client):
+    voice_id = parsed.voice_id.strip()
     factory = build_speech_client
     if factory is None:
         api_key = os.environ.get("XAI_API_KEY")
         factory = BuildSpeechClient(
             mock_voice=parsed.mock_voice,
             api_key=api_key,
+            voice_id=voice_id,
         )
     try:
         speech_client = factory.call()
@@ -40,6 +42,7 @@ def run_speak(parsed, build_speech_client):
         event_bus=event_bus,
         speech_client=speech_client,
         confirmer=confirmer,
+        voice_id=voice_id,
     )
     try:
         timeline = command.call()

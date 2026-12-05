@@ -3,6 +3,7 @@ import sys
 
 from video_voice_replacer.edit_command import run_edit
 from video_voice_replacer.extract_audio_command import run_extract_audio
+from video_voice_replacer.list_voices_command import run_list_voices
 from video_voice_replacer.replace_audio_command import run_replace_audio
 from video_voice_replacer.separate_voice_command import run_separate_voice
 from video_voice_replacer.speak_command import run_speak
@@ -46,12 +47,22 @@ def _build_parser():
         help="Open a window to fix the words in a transcript.",
     )
     edit_parser.add_argument("transcript_path")
+    subparsers.add_parser(
+        "voices",
+        help="List the built-in xAI voices.",
+    )
     speak_parser = subparsers.add_parser(
         "speak",
         help="Turn a transcript into a new voice WAV.",
     )
     speak_parser.add_argument("transcript_path")
     speak_parser.add_argument("output_path")
+    speak_parser.add_argument(
+        "--voice",
+        dest="voice_id",
+        default="eve",
+        help="xAI voice id to speak with. The default is eve.",
+    )
     speak_parser.add_argument(
         "--yes",
         action="store_true",
@@ -60,7 +71,7 @@ def _build_parser():
     speak_parser.add_argument(
         "--mock-voice",
         action="store_true",
-        help="Use a free local voice instead of xAI.",
+        help="Use a free local voice instead of xAI. Ignores --voice.",
     )
     separate_parser = subparsers.add_parser(
         "separate-voice",
@@ -104,6 +115,7 @@ COMMAND_RUNNERS = {
     "extract-audio": run_extract_audio,
     "transcribe": run_transcribe,
     "edit": run_edit,
+    "voices": run_list_voices,
     "separate-voice": run_separate_voice,
     "replace-audio": run_replace_audio,
 }

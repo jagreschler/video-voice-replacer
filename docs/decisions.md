@@ -266,6 +266,32 @@ A missing background file says that file does not exist, and the command exits 1
 
 The replace-audio tests were two long files. The functions moved as they were. `test_replace_video_audio.py` is the voice-only happy path. `test_replace_video_audio_mix.py` is the background mix. `test_replace_video_audio_guards.py` refuses an output that is the input video, the new voice, or the background. `test_replace_video_audio_failures.py` covers a missing or unreadable file and a missing ffmpeg. `test_replace_audio_command.py` writes the video and mixes a background. `test_replace_audio_command_errors.py` is the CLI error reports. `talking_video` and `speech_audio` were already shared from `tests/conftest.py`. The mix fixture and the voice-only fixture stay in the one file that uses them.
 
+## 2026-12-05 — Choose an xAI voice
+
+`speak` used to send one voice, `eve`, every time. xAI has a list of built-in voices, and the person running the command should be able to see that list and pick one.
+
+### Listing voices is free
+
+`video-voice-replacer voices` prints one line per built-in voice: the voice id, two spaces, then the name. The id is what `--voice` accepts. The name is the label xAI shows for that id. The list comes from `GET https://api.x.ai/v1/tts/voices`, documented on the [Text to Speech](https://docs.x.ai/developers/model-capabilities/audio/text-to-speech) page. The response is JSON, `{"voices": [{"voice_id": ..., "name": ...}, ...]}`. The command prints the voices in the order xAI sent them. It does not sort them and it does not keep a copy of the list in this project, because xAI can add a voice without a release here.
+
+Listing does not synthesize speech, so xAI does not charge for it. There is no cost question. The command still needs `XAI_API_KEY`, the same way `speak` does. A missing or blank key prints `Set XAI_API_KEY to your xAI API key.` and exits 1 before any request is built. A 401 or 403 says the key was rejected. A network failure says xAI could not be reached. Both exit 1.
+
+### The catalog is injected
+
+`XaiVoiceCatalog` is the only code that calls the voices URL. It uses `urllib` from the standard library, the same choice `XaiSpeechClient` made so this step does not add a package. `ListVoices` takes that catalog and an `event_bus` as keyword arguments and does the work in `call()`. Tests pass an object with a `list_voices` method, so they never open a socket. The CLI builds the real catalog only after the key check, then prints each returned voice. `EVENT_VOICES_LISTED` is published after a successful list, with `voice_ids`. A failure raises `SpeechFailed` and publishes nothing. `SpeakTranscript` still does not know how to list voices. `XaiSpeechClient` is still the only code that POSTs speech.
+
+`run_list_voices` lives in `list_voices_command.py`. `cli.py` adds the `voices` parser and one `COMMAND_RUNNERS` entry. `main` does not grow a branch for this command, because the runner only needs the parsed arguments.
+
+### speak --voice
+
+`--voice` sets the voice id sent as `voice_id` in the text-to-speech POST. The default is still `eve`, so a command that does not pass `--voice` behaves as it did before. `XAI_TTS_VOICE_ID` remains that default. The request uses the id it was given instead of always reading the constant inside `synthesize`. `BuildSpeechClient` passes the id into `XaiSpeechClient`. `SpeakTranscript` passes the same id to the confirmer. `print_speech_cost` prints `Voice: <id>` on its own line, before the character count, so the cost question names the voice you are about to buy. `--yes` prints that same line and still skips the question.
+
+xAI compares voice ids without caring about capital letters. `eve`, `Eve`, and `EVE` are one voice. This command does not rewrite the id. It sends the letters you typed, and the cost line shows those same letters.
+
+A 404 from the speech API means xAI does not know that voice id. The message is `Unknown voice. Run video-voice-replacer voices to see the choices.` The CLI prints it and exits 1. No WAV is written. Other HTTP failures keep the messages they already had.
+
+`--mock-voice` still skips the key, the cost question, and xAI. It does not read `--voice`. The dry-run sentence stays the same, and the cost line that names a voice is not printed, because nothing is billed and no xAI voice is used.
+
 ## 2026-12-05 — WAV length comes from the bytes
 
 xAI streams the speech WAV. While those bytes are still arriving, the file does not know how long the audio will be. The RIFF size and the data size in the header are a placeholder, `0xFFFFFFFF`, which means "unknown." Python's `wave` module treats that number as a real length. `getnframes()` then reports about two billion frames for a short clip. `build_wav_timeline` would build a timeline that long, and writing the WAV header would crash, because a length in a WAV file has to fit in 32 bits.

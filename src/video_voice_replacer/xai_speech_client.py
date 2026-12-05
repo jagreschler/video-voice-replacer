@@ -11,13 +11,14 @@ XAI_TTS_SAMPLE_RATE = 24000
 
 
 class XaiSpeechClient:
-    def __init__(self, *, api_key):
+    def __init__(self, *, api_key, voice_id=XAI_TTS_VOICE_ID):
         self.api_key = api_key
+        self.voice_id = voice_id
 
     def synthesize(self, text):
         payload = {
             "text": text,
-            "voice_id": XAI_TTS_VOICE_ID,
+            "voice_id": self.voice_id,
             "language": XAI_TTS_LANGUAGE,
             "output_format": {
                 "codec": "wav",
@@ -46,4 +47,6 @@ class XaiSpeechClient:
 def _http_failure_message(error):
     if error.code == 401 or error.code == 403:
         return "xAI rejected the API key."
+    if error.code == 404:
+        return "Unknown voice. Run video-voice-replacer voices to see the choices."
     return f"xAI text-to-speech failed ({error.code})."

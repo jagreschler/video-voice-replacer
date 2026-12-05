@@ -1,0 +1,109 @@
+from tests.media_probe import measure_duration
+from tests.mock_speech_client import MockSpeechClient
+from video_voice_replacer.events import EVENT_SPEECH_SYNTHESIZED, EventBus
+from video_voice_replacer.speak_transcript import SpeakTranscript
+from video_voice_replacer.speech_cost import estimate_speech_cost
+from video_voice_replacer.transcript_file import write_transcript
+from video_voice_replacer.transcript_segment import TranscriptSegment
+
+
+def test_declining_makes_no_call_and_writes_no_file(tmp_path):
+    transcript_path = tmp_path / "transcript.json"
+    output_path = tmp_path / "voice.wav"
+    segment = TranscriptSegment(start=0.0, end=1.0, text="hello")
+    write_transcript(transcript_path, [segment])
+    speech_client = MockSpeechClient()
+    received_events = []
+    event_bus = EventBus()
+    event_bus.subscribe(EVENT_SPEECH_SYNTHESIZED, received_events.append)
+    seen = {}
+
+    def decline(*, character_count, estimated_dollars):
+        seen["character_count"] = character_count
+        seen["estimated_dollars"] = estimated_dollars
+        return False
+
+    command = SpeakTranscript(
+        transcript_path=transcript_path,
+        output_path=output_path,
+        event_bus=event_bus,
+        speech_client=speech_client,
+        confirmer=decline,
+    )
+
+    completed = command.call()
+
+    assert completed is False
+    assert seen["character_count"] == len(segment.text)
+    assert speech_client.texts == []
+    assert not output_path.exists()
+    assert received_events == []
+
+
+def test_estimate_is_fifteen_dollars_per_million_characters():
+    segments = [
+        TranscriptSegment(start=0.0, end=1.0, text="a" * 200_000),
+        TranscriptSegment(start=1.0, end=2.0, text="b" * 300_000),
+    ]
+
+    cost = estimate_speech_cost(segments)
+
+    assert cost.character_count == 500_000
+    assert cost.estimated_dollars == 500_000 * 15 / 1_000_000
+
+
+def test_segments_land_at_their_start_times(tmp_path):
+    transcript_path = tmp_path / "transcript.json"
+    output_path = tmp_path / "voice.wav"
+    segments = [
+        TranscriptSegment(start=0.0, end=0.4, text="one"),
+        TranscriptSegment(start=1.0, end=2.5, text="two"),
+    ]
+    write_transcript(transcript_path, segments)
+    speech_client = MockSpeechClient()
+    event_bus = EventBus()
+    command = SpeakTranscript(
+        transcript_path=transcript_path,
+        output_path=output_path,
+        event_bus=event_bus,
+        speech_client=speech_client,
+        confirmer=_accept,
+    )
+
+    command.call()
+
+    duration = measure_duration(output_path)
+    assert speech_client.texts == ["one", "two"]
+    assert duration >= 2.5
+
+
+def test_speech_synthesized_fires_after_the_file_exists(tmp_path):
+    transcript_path = tmp_path / "transcript.json"
+    output_path = tmp_path / "voice.wav"
+    segment = TranscriptSegment(start=0.2, end=1.0, text="hello there")
+    write_transcript(transcript_path, [segment])
+    received_events = []
+    event_bus = EventBus()
+
+    def remember(details):
+        assert output_path.is_file()
+        received_events.append(details)
+
+    event_bus.subscribe(EVENT_SPEECH_SYNTHESIZED, remember)
+    command = SpeakTranscript(
+        transcript_path=transcript_path,
+        output_path=output_path,
+        event_bus=event_bus,
+        speech_client=MockSpeechClient(),
+        confirmer=_accept,
+    )
+
+    command.call()
+
+    assert len(received_events) == 1
+    event_details = received_events[0]
+    assert event_details["output_path"] == str(output_path)
+
+
+def _accept(*, character_count, estimated_dollars):
+    return True

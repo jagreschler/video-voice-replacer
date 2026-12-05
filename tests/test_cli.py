@@ -2,7 +2,8 @@ import json
 import subprocess
 import sys
 
-from video_voice_replacer.cli import main
+from tests.mock_speech_client import MockSpeechClient
+from video_voice_replacer.cli import confirm_speech_cost, main
 from video_voice_replacer.errors import AudioUnreadable
 from video_voice_replacer.transcript_segment import TranscriptSegment
 
@@ -218,3 +219,113 @@ if "tkinter" in sys.modules:
     )
 
     assert result.returncode == 0, result.stderr
+
+
+def test_speak_missing_key_exits_without_a_prompt(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("XAI_API_KEY", raising=False)
+    prompted = []
+
+    def confirmer(*, character_count, estimated_dollars):
+        prompted.append(character_count)
+        return True
+
+    def fail_client(*, api_key):
+        raise AssertionError("speech client was created")
+
+    monkeypatch.setattr(
+        "video_voice_replacer.cli.confirm_speech_cost",
+        confirmer,
+    )
+    monkeypatch.setattr(
+        "video_voice_replacer.cli.XaiSpeechClient",
+        fail_client,
+    )
+    transcript_path = tmp_path / "transcript.json"
+    transcript_path.write_text(
+        '[{"start": 0.0, "end": 1.0, "text": "hello"}]\n',
+        encoding="utf-8",
+    )
+    output_path = tmp_path / "voice.wav"
+
+    exit_code = main(["speak", str(transcript_path), str(output_path)])
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert prompted == []
+    assert "Continue?" not in captured.out
+    assert "Continue?" not in captured.err
+    assert "XAI_API_KEY" in captured.err
+    assert not output_path.exists()
+
+
+def test_speak_cancel_exits_zero(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("XAI_API_KEY", "test-key")
+    monkeypatch.setattr(
+        "video_voice_replacer.cli.XaiSpeechClient",
+        MockSpeechClient,
+    )
+    monkeypatch.setattr("builtins.input", lambda: "no")
+    transcript_path = tmp_path / "transcript.json"
+    transcript_path.write_text(
+        '[{"start": 0.0, "end": 1.0, "text": "hello"}]\n',
+        encoding="utf-8",
+    )
+    output_path = tmp_path / "voice.wav"
+
+    exit_code = main(["speak", str(transcript_path), str(output_path)])
+
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert "5 characters" in captured.out
+    assert "Estimated cost: $0.000075" in captured.out
+    assert "Continue? [y/N]" in captured.out
+    assert "Cancelled." in captured.out
+    assert not output_path.exists()
+
+
+def test_speak_yes_skips_the_question(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("XAI_API_KEY", "test-key")
+    monkeypatch.setattr(
+        "video_voice_replacer.cli.XaiSpeechClient",
+        MockSpeechClient,
+    )
+
+    def explode():
+        raise AssertionError("prompted")
+
+    monkeypatch.setattr("builtins.input", explode)
+    transcript_path = tmp_path / "transcript.json"
+    transcript_path.write_text(
+        '[{"start": 0.0, "end": 1.0, "text": "hello"}]\n',
+        encoding="utf-8",
+    )
+    output_path = tmp_path / "voice.wav"
+
+    exit_code = main(
+        ["speak", str(transcript_path), str(output_path), "--yes"]
+    )
+
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert output_path.is_file()
+    assert "Continue?" not in captured.out
+    assert "Cancelled." not in captured.out
+    assert "5 characters" in captured.out
+    assert "Estimated cost: $0.000075" in captured.out
+
+
+def test_confirm_speech_cost_accepts_only_yes(monkeypatch, capsys):
+    answers = iter(["y", "yes", "YES", "no", "", "maybe"])
+    monkeypatch.setattr("builtins.input", lambda: next(answers))
+
+    assert confirm_speech_cost(character_count=8, estimated_dollars=0.00012) is True
+    assert confirm_speech_cost(character_count=8, estimated_dollars=0.00012) is True
+    assert confirm_speech_cost(character_count=8, estimated_dollars=0.00012) is True
+    assert confirm_speech_cost(character_count=8, estimated_dollars=0.00012) is False
+    assert confirm_speech_cost(character_count=8, estimated_dollars=0.00012) is False
+    assert confirm_speech_cost(character_count=8, estimated_dollars=0.00012) is False
+
+    captured = capsys.readouterr()
+    assert "8 characters" in captured.out
+    assert "Estimated cost: $0.000120" in captured.out
+    assert "Continue? [y/N]" in captured.out

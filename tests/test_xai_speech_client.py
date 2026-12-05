@@ -1,0 +1,46 @@
+import json
+import urllib.error
+
+import pytest
+
+from video_voice_replacer.errors import SpeechFailed
+from video_voice_replacer.xai_speech_client import (
+    XAI_TTS_URL,
+    XaiSpeechClient,
+)
+
+
+def test_http_failure_becomes_speech_failed(monkeypatch):
+    seen = {}
+
+    def reject(request, timeout=None):
+        seen["url"] = request.full_url
+        seen["authorization"] = request.get_header("Authorization")
+        payload_text = request.data.decode("utf-8")
+        seen["payload"] = json.loads(payload_text)
+        raise urllib.error.HTTPError(
+            request.full_url,
+            401,
+            "Unauthorized",
+            None,
+            None,
+        )
+
+    monkeypatch.setattr(
+        "video_voice_replacer.xai_speech_client.urllib.request.urlopen",
+        reject,
+    )
+    client = XaiSpeechClient(api_key="test-key")
+
+    with pytest.raises(SpeechFailed, match="rejected the API key"):
+        client.synthesize("hello")
+
+    payload = seen["payload"]
+    output_format = payload["output_format"]
+    assert seen["url"] == XAI_TTS_URL
+    assert seen["authorization"] == "Bearer test-key"
+    assert payload["text"] == "hello"
+    assert payload["voice_id"] == "eve"
+    assert payload["language"] == "en"
+    assert output_format["codec"] == "wav"
+    assert "model" not in payload

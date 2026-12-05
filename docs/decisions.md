@@ -93,3 +93,27 @@ The GUI tests build the window under a display. One edits an entry, clicks Save,
 ### A failed save stays on screen
 
 `SaveTranscript` lets `OSError` through when the folder is missing or the file cannot be written, and it does not publish `EVENT_TRANSCRIPT_SAVED`. `TranscriptEditor.save` catches only that error and sets the status label to `Could not save: <reason>`. Any other error is still a bug and is not hidden. Editing a field after a successful save clears the "Saved" label.
+
+## 2026-12-04 — Speak transcript
+
+### A cost prompt before every paid call
+
+xAI charges for text-to-speech by the character. The price on the [pricing page](https://docs.x.ai/developers/models/text-to-speech) is $15 per 1,000,000 characters. That rate lives in one place: `DOLLARS_PER_MILLION_CHARACTERS` in `speech_cost.py`. `estimate_speech_cost` adds up `len` of every segment's text and multiplies. Python's `len` counts characters, which is the same unit xAI bills.
+
+`SpeakTranscript` asks a `confirmer` before it synthesizes anything. The CLI confirmer prints the character count and the estimated dollars, then asks `Continue? [y/N]`. `y` and `yes` (any capitalization, surrounding spaces ignored) continue. Anything else returns false. The command then writes nothing, publishes nothing, and the CLI prints `Cancelled.` and exits 0. Tests pass their own confirmer, so they never read stdin. `--yes` uses a confirmer that records the same cost lines and returns true, for scripts that should not stop and wait.
+
+The CLI reads `XAI_API_KEY` and passes the key into `XaiSpeechClient`. A missing or blank key prints a short error and exits 1 before the cost prompt and before any client is built. The command never reads environment variables.
+
+### The xAI adapter is the only HTTP
+
+`XaiSpeechClient.synthesize(text)` is the only code that talks to xAI. It POSTs JSON to `https://api.x.ai/v1/tts`, documented at [Text to Speech](https://docs.x.ai/developers/model-capabilities/audio/text-to-speech). The body sends the segment text, `voice_id` `eve` (the documented default voice), `language` `en`, and `output_format` with codec `wav` at 24000 Hz. Wav is the lossless format the docs recommend when you are going to edit the audio. 24000 Hz is the rate they recommend for most speech. The response body is the raw WAV bytes.
+
+That endpoint does not take a model name. Speech-to-speech is a different API (`wss://api.x.ai/v1/realtime`) and does name models such as `grok-voice-latest`. This step does not call it.
+
+The official examples use the third-party `requests` package. This project uses `urllib` from the Python standard library instead, so speaking does not add a dependency. HTTP errors and network failures become `SpeechFailed` inside the adapter. A 401 or 403 says the key was rejected. The command and the CLI never import `urllib`.
+
+### Silence fills the gaps
+
+Each segment is synthesized on its own, in transcript order. The command then builds one WAV. It starts from silence long enough to reach the later of two times: the last segment's `end`, and the end of whatever audio was placed. Each clip is copied in at that segment's `start` time. Samples that no clip covers stay zero, so the pauses between lines are silence. The file is written in one shot. `EVENT_SPEECH_SYNTHESIZED` is published only after that write. If the confirmer says no, the client is never called and the file is never created.
+
+If a spoken clip is longer than the gap before the next line, the next line still starts at its own `start` time and overwrites the overlap. The lines stay on the transcript's clock.

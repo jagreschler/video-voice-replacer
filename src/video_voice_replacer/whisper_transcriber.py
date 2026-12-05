@@ -2,7 +2,8 @@ import av
 from faster_whisper import WhisperModel
 
 from video_voice_replacer.errors import AudioUnreadable
-from video_voice_replacer.sentence_splitter import TranscriptWord, split_into_sentences
+from video_voice_replacer.sentence_splitter import split_into_sentences
+from video_voice_replacer.transcript_word import TranscriptWord
 
 
 class WhisperTranscriber:

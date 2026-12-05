@@ -1,4 +1,5 @@
-from video_voice_replacer.sentence_splitter import TranscriptWord, split_into_sentences
+from video_voice_replacer.sentence_splitter import split_into_sentences
+from video_voice_replacer.transcript_word import TranscriptWord
 
 
 def test_each_sentence_is_its_own_line():

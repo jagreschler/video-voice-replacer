@@ -5,13 +5,6 @@ SENTENCE_ENDINGS = ".?!"
 TRAILING_QUOTES_AND_SPACES = " \t\n\r\"'“”‘’"
 
 
-class TranscriptWord:
-    def __init__(self, *, start, end, text):
-        self.start = start
-        self.end = end
-        self.text = text
-
-
 def split_into_sentences(words):
     segments = []
     sentence_words = []
@@ -45,7 +38,6 @@ def _segment_from_words(words):
             continue
         pieces.append(piece)
     text = " ".join(pieces)
-    text = text.strip()
     segment = TranscriptSegment(
         start=first_word.start,
         end=last_word.end,

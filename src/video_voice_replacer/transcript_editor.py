@@ -1,6 +1,7 @@
 import tkinter as tk
 
 from video_voice_replacer.save_transcript import SaveTranscript
+from video_voice_replacer.time_label import format_time_label
 from video_voice_replacer.transcript_segment import TranscriptSegment
 
 
@@ -78,17 +79,6 @@ def _edited_segments(segments, text_fields):
 
 
 def _format_time_range(start, end):
-    start_label = _format_time(start)
-    end_label = _format_time(end)
+    start_label = format_time_label(start)
+    end_label = format_time_label(end)
     return f"{start_label} to {end_label}"
-
-
-def _format_time(seconds):
-    total_tenths = int(round(float(seconds) * 10))
-    if total_tenths < 0:
-        total_tenths = 0
-    minutes = total_tenths // 600
-    remainder_tenths = total_tenths % 600
-    whole_seconds = remainder_tenths // 10
-    tenths = remainder_tenths % 10
-    return f"{minutes}:{whole_seconds:02d}.{tenths}"

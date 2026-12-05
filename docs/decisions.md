@@ -118,7 +118,11 @@ Each segment is synthesized on its own, in transcript order. `build_wav_timeline
 
 ### A long line pushes the next line
 
-A synthesized clip can be longer than the slot in the transcript. Copying the next clip on top of that audio would cut the first line's words off. `build_wav_timeline` never overwrites. If a clip would start before the previous clip ends, it starts immediately after the previous clip instead. The gap that was lost is a `LineShift`: the `start` is the transcript time of the line that ran long, and `seconds` is how far the later line moved. `SpeakTranscript.call` returns that timeline. The CLI prints one short warning per shift, for example `Line at 0:05.1 ran long; later lines shifted by 0.8s.` Lines that still fit keep their original start times.
+A synthesized clip can be longer than the slot in the transcript. Copying the next clip on top of that audio would cut the first line's words off. `build_wav_timeline` never overwrites. If a clip would start before the previous clip ends, it starts immediately after the previous clip instead. The gap that was lost is a `LineShift`: the `start` is the transcript time of the line that ran long, and `seconds` is how far the later line moved. `SpeakTranscript.call` returns that timeline when the file is written, and `None` when the confirmer says no. The CLI stores the result in `timeline` and checks `if timeline is None`. It prints one short warning per shift, for example `Line at 0:05.1 ran long; later lines shifted by 0.8s.` Lines that still fit keep their original start times.
+
+### One clock for the editor and the warning
+
+The editor and the overrun warning both show a time as `0:05.1`. The formatting is `format_time_label` in `time_label.py`. The editor imports Tkinter, so the shared function does not live there. Speaking a transcript does not import Tkinter.
 
 ### The command only orchestrates
 

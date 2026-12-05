@@ -30,7 +30,7 @@ class SpeakTranscript:
             estimated_dollars=cost.estimated_dollars,
         )
         if not confirmed:
-            return False
+            return None
         clips = self._synthesize_in_order(segments)
         timeline = build_wav_timeline(segments, clips)
         output_file = Path(self.output_path)

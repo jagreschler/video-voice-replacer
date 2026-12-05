@@ -143,17 +143,17 @@ def _run_speak_transcript(parsed):
         confirmer=confirmer,
     )
     try:
-        completed = command.call()
+        timeline = command.call()
     except TranscriptUnreadable as error:
         print(error, file=sys.stderr)
         return 1
     except SpeechFailed as error:
         print(error, file=sys.stderr)
         return 1
-    if completed is False:
+    if timeline is None:
         print("Cancelled.")
     else:
-        for shift in completed.shifts:
+        for shift in timeline.shifts:
             print(format_line_shift(shift))
     return 0
 

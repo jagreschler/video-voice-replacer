@@ -35,9 +35,9 @@ def test_declining_makes_no_call_and_writes_no_file(tmp_path):
         confirmer=decline,
     )
 
-    completed = command.call()
+    timeline = command.call()
 
-    assert completed is False
+    assert timeline is None
     assert seen["character_count"] == len(segment.text)
     assert speech_client.texts == []
     assert not output_path.exists()

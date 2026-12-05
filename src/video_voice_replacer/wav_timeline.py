@@ -2,6 +2,7 @@ import io
 import wave
 
 from video_voice_replacer.errors import SpeechFailed
+from video_voice_replacer.time_label import format_time_label
 
 
 class WavClip:
@@ -112,7 +113,7 @@ def build_wav_timeline(segments, clips):
 
 
 def format_line_shift(shift):
-    clock = _format_clock(shift.start)
+    clock = format_time_label(shift.start)
     amount = f"{shift.seconds:.1f}"
     message = f"Line at {clock} ran long; later lines shifted by {amount}s."
     return message
@@ -139,14 +140,3 @@ def _encode_wav(*, frames, channel_count, sample_width, sample_rate):
         wav_file.close()
     wav_bytes = buffer.getvalue()
     return wav_bytes
-
-
-def _format_clock(seconds):
-    tenths = round(seconds * 10)
-    if tenths < 0:
-        tenths = 0
-    minutes = tenths // 600
-    rest = tenths % 600
-    whole_seconds = rest // 10
-    fraction = rest % 10
-    return f"{minutes}:{whole_seconds:02d}.{fraction}"

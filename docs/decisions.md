@@ -48,9 +48,9 @@ This repository uses [git flow](https://www.atlassian.com/git/tutorials/comparin
 
 `faster-whisper` 1.2.1 reads the WAV through PyAV, the `av` package. That release asks PyAV to ignore broken metadata. PyAV 19 removed the option, so transcription crashes on every file. The project also depends on `av>=11,<19`, which keeps a PyAV that still accepts the option. A later faster-whisper release can drop that upper bound.
 
-Whisper's result is a list of segments. A segment is one stretch of speech: `start` and `end` are seconds from the beginning of the audio, and `text` is the words spoken in that stretch. Step 3 edits that text. Step 5 needs the times so the new voice lines up with the picture. The class copies each Whisper segment into a `TranscriptSegment` and strips the extra space Whisper leaves on the text. If PyAV says the data is not audio, the class raises `AudioUnreadable`. It does not sort the segments, write the file, or publish an event.
+Whisper's result is a list of segments. A segment is one stretch of speech: `start` and `end` are seconds from the beginning of the audio, and `text` is the words spoken in that stretch. Step 3 edits that text. Step 5 needs the times so the new voice lines up with the picture. One Whisper segment can hold several sentences, so the class does not copy that segment as one line. It asks for a time on every word and splits those words into one `TranscriptSegment` per sentence. That rule is in the later decision "One transcript line per sentence". If PyAV says the data is not audio, the class raises `AudioUnreadable`. It does not sort the segments, write the file, or publish an event.
 
-Tests never construct a real `WhisperModel`. `tests/conftest.py` sets `HF_HUB_OFFLINE` for every test, so pytest cannot download the model. The mapping test swaps in a fake model. A real transcribe is a manual run, not part of CI.
+Tests never construct a real `WhisperModel`. `tests/conftest.py` sets `HF_HUB_OFFLINE` for every test, so pytest cannot download the model. The transcriber tests swap in a fake model. A real transcribe is a manual run, not part of CI.
 
 ### The transcriber is injected
 
@@ -191,3 +191,13 @@ Each line is now a sine wave, about 440 Hz, lasting 0.4 seconds, at a moderate v
 The flat markers are gone. A tone cannot also be one constant sample, and the tests now check that a clip is loud, that it crosses zero, and that each beep sits at its line's start. A free run can be played: each beep lands where that spoken line starts.
 
 Those sample checks share `tests/audio_probe.py`, the same way other tests share `tests/media_probe.py`.
+
+## 2026-12-05 — One transcript line per sentence
+
+Whisper can return one segment that holds several sentences. Jason transcribed a 30 second clip and got a single segment, from 0.0 to 11.44, whose text was four sentences: "We've got a baby sister right there you see that white car. What the heck don't try it out. No way no way. This is a joke". Speak then voiced that whole stretch as one clip starting at 0:00. The later sentences did not line up with when they were spoken, so the new voice drifted out of sync.
+
+`WhisperTranscriber` now calls faster-whisper with `word_timestamps=True`. Each word comes back with its own start, end, and text. The adapter copies those into `TranscriptWord` objects in `transcript_word.py`. `split_into_sentences` in `sentence_splitter.py` turns the words into `TranscriptSegment`s. A word that ends in `.`, `?`, or `!` ends a sentence. Trailing quotes and spaces are ignored when looking for that mark, so a word such as `car."` still ends the sentence. The line starts when its first word starts and ends when its last word ends. The text is the words joined, with extra space trimmed off. Words left over with no ending mark become one last line. No words means no lines.
+
+The JSON file is still a list of `start`, `end`, and `text`. Edit, speak, and replace keep working on that list.
+
+The splitter does not import faster-whisper. Tests build plain `TranscriptWord`s, so they never load the Whisper model.

@@ -51,7 +51,7 @@ def test_transcribe_writes_the_transcript(speech_audio, tmp_path, monkeypatch):
             return [segment]
 
     monkeypatch.setattr(
-        "video_voice_replacer.cli.WhisperTranscriber",
+        "video_voice_replacer.transcribe_command.WhisperTranscriber",
         FakeTranscriber,
     )
     output_path = tmp_path / "transcript.json"
@@ -118,7 +118,7 @@ def test_transcribe_reports_audio_that_is_not_audio(speech_audio, tmp_path, caps
             )
 
     monkeypatch.setattr(
-        "video_voice_replacer.cli.WhisperTranscriber",
+        "video_voice_replacer.transcribe_command.WhisperTranscriber",
         UndecodableTranscriber,
     )
     output_path = tmp_path / "transcript.json"
@@ -144,7 +144,7 @@ def test_transcribe_reports_a_transcription_failure(speech_audio, tmp_path, caps
             raise RuntimeError("out of memory")
 
     monkeypatch.setattr(
-        "video_voice_replacer.cli.WhisperTranscriber",
+        "video_voice_replacer.transcribe_command.WhisperTranscriber",
         FailingTranscriber,
     )
     output_path = tmp_path / "transcript.json"
@@ -233,7 +233,7 @@ def test_speak_missing_key_exits_without_a_prompt(tmp_path, monkeypatch, capsys)
         return True
 
     monkeypatch.setattr(
-        "video_voice_replacer.cli.confirm_speech_cost",
+        "video_voice_replacer.speak_command.confirm_speech_cost",
         confirmer,
     )
     transcript_path = tmp_path / "transcript.json"

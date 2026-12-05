@@ -88,7 +88,7 @@ The GUI tests build the window under a display. One edits an entry, clicks Save,
 
 ### Tkinter loads only for edit
 
-`cli.py` does not import the editor when the program starts. `extract-audio` and `transcribe` never load Tkinter, so those commands still run when the window pieces are missing. The import is inside `_run_edit_transcript`, after the transcript has been read. A bad file still prints an error and exits 1, and it does not load Tkinter.
+`cli.py` does not import the editor when the program starts. `extract-audio` and `transcribe` never load Tkinter, so those commands still run when the window pieces are missing. The import is inside `run_edit` in `edit_command.py`, after the transcript has been read. A bad file still prints an error and exits 1, and it does not load Tkinter.
 
 ### A failed save stays on screen
 
@@ -126,10 +126,16 @@ The editor and the overrun warning both show a time as `0:05.1`. The formatting 
 
 ### The command only orchestrates
 
-`SpeakTranscript` reads the transcript, estimates the cost, asks the confirmer, synthesizes each line, asks for a timeline, writes the file, and publishes the event. It does not parse WAV bytes. That work is `wav_timeline.py`: `read_wav_clip` and `build_wav_timeline`. The yes/no cost question is `cost_prompt.py`: `confirm_speech_cost`, `accept_speech_cost`, and `print_speech_cost`. `cli.py` reads the API key, picks one of those confirmers, and prints `Cancelled.` or the shift warnings. The same exit path returns 0 once.
+`SpeakTranscript` reads the transcript, estimates the cost, asks the confirmer, synthesizes each line, asks for a timeline, writes the file, and publishes the event. It does not parse WAV bytes. That work is `wav_timeline.py`: `read_wav_clip` and `build_wav_timeline`. The yes/no cost question is `cost_prompt.py`: `confirm_speech_cost`, `accept_speech_cost`, and `print_speech_cost`. `speak_command.py` reads the API key, picks one of those confirmers, and prints `Cancelled.` or the shift warnings. The same exit path returns 0 once.
 
 ### One place chooses the voice client
 
-`BuildSpeechClient` is the only code that decides between `XaiSpeechClient` and `MockSpeechClient`, and the only code that decides a key is missing or blank. `main` builds that command from `mock_voice` and the raw environment value, unless a test passed one in. It then calls `_run_speak_transcript(parsed, factory)`. The factory is an argument, not a field stuck onto the parsed command line. Speak is the one command that is not looked up in `COMMAND_RUNNERS`, because that table's runners take only the parsed arguments. The other commands still do. Mock mode does not need a key. Tests pass their own factory into `main`, so they do not replace a module name to swap the client.
+`BuildSpeechClient` is the only code that decides between `XaiSpeechClient` and `MockSpeechClient`, and the only code that decides a key is missing or blank. `run_speak` builds that command from `mock_voice` and the raw environment value, unless a test passed one into `main`. `main` forwards that factory as an argument. It is not a field stuck onto the parsed command line. Speak is the one command that is not looked up in `COMMAND_RUNNERS`, because that table's runners take only the parsed arguments. The other commands still do. Mock mode does not need a key. Tests pass their own factory into `main`, so they do not replace a module name to swap the client.
 
 `--mock-voice` turns mock mode on for a free dry run. The CLI prints `Free dry run. No speech is sent to xAI.` and uses `accept_free_speech`, which answers yes without printing a cost or asking `Continue?`. Skipping the question is simpler than showing a $0 estimate for audio that is never billed. Without the flag, a missing key still exits 1 before the prompt.
+
+## 2026-12-05 — Thin CLI
+
+Each subcommand's runner lives in its own module next to the domain command: `extract_audio_command.py`, `transcribe_command.py`, `edit_command.py`, and `speak_command.py`. The `_command` name keeps the runner apart from the domain file (`extract_audio.py` is the command class; `extract_audio_command.py` is the CLI function that builds it and prints errors). A `cli_commands` package would be a second folder for four short functions. The package is already one flat list of modules, so these four stay in that list.
+
+`cli.py` keeps `main`, `console_main`, the argparse parser, and the dispatch table. `speak_command.py` also builds the default speech factory and chooses the confirmer, because only speak needs those. `main(arguments=None, *, build_speech_client=None)` is unchanged: a test can still pass a factory in, and `main` hands it to `run_speak`.

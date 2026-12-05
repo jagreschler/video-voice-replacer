@@ -1,45 +1,19 @@
 import argparse
-import os
 import sys
 
-from video_voice_replacer.build_speech_client import BuildSpeechClient
-from video_voice_replacer.cost_prompt import (
-    accept_free_speech,
-    accept_speech_cost,
-    confirm_speech_cost,
-)
-from video_voice_replacer.errors import (
-    AudioUnreadable,
-    MissingFfmpeg,
-    NoAudioTrack,
-    SpeechFailed,
-    TranscriptionFailed,
-    TranscriptUnreadable,
-    VideoUnreadable,
-)
-from video_voice_replacer.events import EventBus
-from video_voice_replacer.extract_audio import ExtractAudio
-from video_voice_replacer.speak_transcript import SpeakTranscript
-from video_voice_replacer.transcribe_speech import TranscribeSpeech
-from video_voice_replacer.transcript_file import read_transcript
-from video_voice_replacer.whisper_transcriber import WhisperTranscriber
-from video_voice_replacer.wav_timeline import format_line_shift
+from video_voice_replacer.edit_command import run_edit
+from video_voice_replacer.extract_audio_command import run_extract_audio
+from video_voice_replacer.speak_command import run_speak
+from video_voice_replacer.transcribe_command import run_transcribe
 
 
 def main(arguments=None, *, build_speech_client=None):
     parser = _build_parser()
     parsed = parser.parse_args(arguments)
-    if parsed.command_name != "speak":
-        runner = COMMAND_RUNNERS[parsed.command_name]
-        return runner(parsed)
-    factory = build_speech_client
-    if factory is None:
-        api_key = os.environ.get("XAI_API_KEY")
-        factory = BuildSpeechClient(
-            mock_voice=parsed.mock_voice,
-            api_key=api_key,
-        )
-    return _run_speak_transcript(parsed, factory)
+    if parsed.command_name == "speak":
+        return run_speak(parsed, build_speech_client)
+    runner = COMMAND_RUNNERS[parsed.command_name]
+    return runner(parsed)
 
 
 def console_main():
@@ -89,95 +63,8 @@ def _build_parser():
     return parser
 
 
-def _run_extract_audio(parsed):
-    event_bus = EventBus()
-    command = ExtractAudio(
-        video_path=parsed.video_path,
-        output_path=parsed.output_path,
-        event_bus=event_bus,
-    )
-    try:
-        command.call()
-    except (MissingFfmpeg, NoAudioTrack, VideoUnreadable) as error:
-        print(error, file=sys.stderr)
-        return 1
-    return 0
-
-
-def _run_transcribe_speech(parsed):
-    event_bus = EventBus()
-    transcriber = WhisperTranscriber()
-    command = TranscribeSpeech(
-        audio_path=parsed.audio_path,
-        output_path=parsed.output_path,
-        event_bus=event_bus,
-        transcriber=transcriber,
-    )
-    try:
-        command.call()
-    except (AudioUnreadable, TranscriptionFailed) as error:
-        print(error, file=sys.stderr)
-        return 1
-    return 0
-
-
-def _run_edit_transcript(parsed):
-    event_bus = EventBus()
-    try:
-        segments = read_transcript(parsed.transcript_path)
-    except TranscriptUnreadable as error:
-        print(error, file=sys.stderr)
-        return 1
-    from video_voice_replacer.transcript_editor import TranscriptEditor
-
-    editor = TranscriptEditor(
-        segments=segments,
-        output_path=parsed.transcript_path,
-        event_bus=event_bus,
-    )
-    editor.show()
-    return 0
-
-
-def _run_speak_transcript(parsed, build_speech_client):
-    try:
-        speech_client = build_speech_client.call()
-    except SpeechFailed as error:
-        print(error, file=sys.stderr)
-        return 1
-    event_bus = EventBus()
-    if parsed.mock_voice:
-        print("Free dry run. No speech is sent to xAI.")
-        confirmer = accept_free_speech
-    elif parsed.yes:
-        confirmer = accept_speech_cost
-    else:
-        confirmer = confirm_speech_cost
-    command = SpeakTranscript(
-        transcript_path=parsed.transcript_path,
-        output_path=parsed.output_path,
-        event_bus=event_bus,
-        speech_client=speech_client,
-        confirmer=confirmer,
-    )
-    try:
-        timeline = command.call()
-    except TranscriptUnreadable as error:
-        print(error, file=sys.stderr)
-        return 1
-    except SpeechFailed as error:
-        print(error, file=sys.stderr)
-        return 1
-    if timeline is None:
-        print("Cancelled.")
-    else:
-        for shift in timeline.shifts:
-            print(format_line_shift(shift))
-    return 0
-
-
 COMMAND_RUNNERS = {
-    "extract-audio": _run_extract_audio,
-    "transcribe": _run_transcribe_speech,
-    "edit": _run_edit_transcript,
+    "extract-audio": run_extract_audio,
+    "transcribe": run_transcribe,
+    "edit": run_edit,
 }

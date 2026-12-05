@@ -2,7 +2,9 @@ import argparse
 import os
 import sys
 
+from video_voice_replacer.build_speech_client import BuildSpeechClient
 from video_voice_replacer.cost_prompt import (
+    accept_free_speech,
     accept_speech_cost,
     confirm_speech_cost,
 )
@@ -22,12 +24,12 @@ from video_voice_replacer.transcribe_speech import TranscribeSpeech
 from video_voice_replacer.transcript_file import read_transcript
 from video_voice_replacer.whisper_transcriber import WhisperTranscriber
 from video_voice_replacer.wav_timeline import format_line_shift
-from video_voice_replacer.xai_speech_client import XaiSpeechClient
 
 
-def main(arguments=None):
+def main(arguments=None, *, build_speech_client=None):
     parser = _build_parser()
     parsed = parser.parse_args(arguments)
+    parsed.build_speech_client = build_speech_client
     runner = COMMAND_RUNNERS[parsed.command_name]
     return runner(parsed)
 
@@ -70,6 +72,11 @@ def _build_parser():
         "--yes",
         action="store_true",
         help="Skip the cost question.",
+    )
+    speak_parser.add_argument(
+        "--mock-voice",
+        action="store_true",
+        help="Use a free local voice instead of xAI.",
     )
     return parser
 
@@ -125,13 +132,14 @@ def _run_edit_transcript(parsed):
 
 
 def _run_speak_transcript(parsed):
-    api_key = _read_xai_api_key()
-    if api_key is None:
-        print("Set XAI_API_KEY to your xAI API key.", file=sys.stderr)
+    speech_client = _speech_client(parsed)
+    if speech_client is None:
         return 1
     event_bus = EventBus()
-    speech_client = XaiSpeechClient(api_key=api_key)
-    if parsed.yes:
+    if parsed.mock_voice:
+        print("Free dry run. No speech is sent to xAI.")
+        confirmer = accept_free_speech
+    elif parsed.yes:
         confirmer = accept_speech_cost
     else:
         confirmer = confirm_speech_cost
@@ -156,6 +164,21 @@ def _run_speak_transcript(parsed):
         for shift in timeline.shifts:
             print(format_line_shift(shift))
     return 0
+
+
+def _speech_client(parsed):
+    factory = parsed.build_speech_client
+    if factory is None:
+        api_key = None
+        if not parsed.mock_voice:
+            api_key = _read_xai_api_key()
+        factory = BuildSpeechClient(mock_voice=parsed.mock_voice, api_key=api_key)
+    try:
+        speech_client = factory.call()
+    except SpeechFailed as error:
+        print(error, file=sys.stderr)
+        return None
+    return speech_client
 
 
 def _read_xai_api_key():

@@ -2,7 +2,7 @@ import array
 import wave
 
 from tests.media_probe import measure_duration
-from tests.mock_speech_client import MOCK_SAMPLE_RATE, MockSpeechClient
+from video_voice_replacer.mock_speech_client import MOCK_SAMPLE_RATE, MockSpeechClient
 from video_voice_replacer.cli import main
 from video_voice_replacer.events import EVENT_SPEECH_SYNTHESIZED, EventBus
 from video_voice_replacer.speak_transcript import SpeakTranscript
@@ -111,14 +111,6 @@ def test_speech_synthesized_fires_after_the_file_exists(tmp_path):
 
 def test_a_long_clip_keeps_every_frame_and_warns(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("XAI_API_KEY", "test-key")
-
-    def build_client(*, api_key):
-        return MockSpeechClient(duration_seconds=1.6)
-
-    monkeypatch.setattr(
-        "video_voice_replacer.cli.XaiSpeechClient",
-        build_client,
-    )
     transcript_path = tmp_path / "transcript.json"
     output_path = tmp_path / "voice.wav"
     segments = [
@@ -127,8 +119,13 @@ def test_a_long_clip_keeps_every_frame_and_warns(tmp_path, monkeypatch, capsys):
     ]
     write_transcript(transcript_path, segments)
 
+    class LongClipFactory:
+        def call(self):
+            return MockSpeechClient(duration_seconds=1.6)
+
     exit_code = main(
-        ["speak", str(transcript_path), str(output_path), "--yes"]
+        ["speak", str(transcript_path), str(output_path), "--yes"],
+        build_speech_client=LongClipFactory(),
     )
 
     captured = capsys.readouterr()

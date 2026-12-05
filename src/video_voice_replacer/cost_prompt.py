@@ -12,6 +12,10 @@ def confirm_speech_cost(*, character_count, estimated_dollars):
     return False
 
 
+def accept_free_speech(*, character_count, estimated_dollars):
+    return True
+
+
 def accept_speech_cost(*, character_count, estimated_dollars):
     print_speech_cost(
         character_count=character_count,

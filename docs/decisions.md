@@ -127,3 +127,9 @@ The editor and the overrun warning both show a time as `0:05.1`. The formatting 
 ### The command only orchestrates
 
 `SpeakTranscript` reads the transcript, estimates the cost, asks the confirmer, synthesizes each line, asks for a timeline, writes the file, and publishes the event. It does not parse WAV bytes. That work is `wav_timeline.py`: `read_wav_clip` and `build_wav_timeline`. The yes/no cost question is `cost_prompt.py`: `confirm_speech_cost`, `accept_speech_cost`, and `print_speech_cost`. `cli.py` reads the API key, picks one of those confirmers, and prints `Cancelled.` or the shift warnings. The same exit path returns 0 once.
+
+### One place chooses the voice client
+
+`BuildSpeechClient` is the only code that decides between `XaiSpeechClient` and `MockSpeechClient`. Real mode needs `XAI_API_KEY` and raises `SpeechFailed` when the key is missing, before any cost question. Mock mode does not need a key. The CLI asks this command for a client instead of constructing `XaiSpeechClient` itself. Tests pass their own factory into `main`, so they do not replace a module name to swap the client.
+
+`--mock-voice` turns mock mode on for a free dry run. The CLI prints `Free dry run. No speech is sent to xAI.` and uses `accept_free_speech`, which answers yes without printing a cost or asking `Continue?`. Skipping the question is simpler than showing a $0 estimate for audio that is never billed. Without the flag, a missing key still exits 1 before the prompt.

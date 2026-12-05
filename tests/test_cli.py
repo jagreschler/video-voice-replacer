@@ -1,9 +1,11 @@
+import array
 import json
 import subprocess
 import sys
+import wave
 
-from tests.mock_speech_client import MockSpeechClient
 from video_voice_replacer.cli import main
+from video_voice_replacer.mock_speech_client import MockSpeechClient
 from video_voice_replacer.cost_prompt import confirm_speech_cost
 from video_voice_replacer.errors import AudioUnreadable
 from video_voice_replacer.transcript_segment import TranscriptSegment
@@ -230,16 +232,9 @@ def test_speak_missing_key_exits_without_a_prompt(tmp_path, monkeypatch, capsys)
         prompted.append(character_count)
         return True
 
-    def fail_client(*, api_key):
-        raise AssertionError("speech client was created")
-
     monkeypatch.setattr(
         "video_voice_replacer.cli.confirm_speech_cost",
         confirmer,
-    )
-    monkeypatch.setattr(
-        "video_voice_replacer.cli.XaiSpeechClient",
-        fail_client,
     )
     transcript_path = tmp_path / "transcript.json"
     transcript_path.write_text(
@@ -261,10 +256,6 @@ def test_speak_missing_key_exits_without_a_prompt(tmp_path, monkeypatch, capsys)
 
 def test_speak_cancel_exits_zero(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("XAI_API_KEY", "test-key")
-    monkeypatch.setattr(
-        "video_voice_replacer.cli.XaiSpeechClient",
-        _mock_speech_client,
-    )
     monkeypatch.setattr("builtins.input", lambda: "no")
     transcript_path = tmp_path / "transcript.json"
     transcript_path.write_text(
@@ -273,7 +264,10 @@ def test_speak_cancel_exits_zero(tmp_path, monkeypatch, capsys):
     )
     output_path = tmp_path / "voice.wav"
 
-    exit_code = main(["speak", str(transcript_path), str(output_path)])
+    exit_code = main(
+        ["speak", str(transcript_path), str(output_path)],
+        build_speech_client=_MockVoiceFactory(),
+    )
 
     captured = capsys.readouterr()
     assert exit_code == 0
@@ -286,10 +280,6 @@ def test_speak_cancel_exits_zero(tmp_path, monkeypatch, capsys):
 
 def test_speak_yes_skips_the_question(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("XAI_API_KEY", "test-key")
-    monkeypatch.setattr(
-        "video_voice_replacer.cli.XaiSpeechClient",
-        _mock_speech_client,
-    )
 
     def explode():
         raise AssertionError("prompted")
@@ -303,7 +293,8 @@ def test_speak_yes_skips_the_question(tmp_path, monkeypatch, capsys):
     output_path = tmp_path / "voice.wav"
 
     exit_code = main(
-        ["speak", str(transcript_path), str(output_path), "--yes"]
+        ["speak", str(transcript_path), str(output_path), "--yes"],
+        build_speech_client=_MockVoiceFactory(),
     )
 
     captured = capsys.readouterr()
@@ -332,5 +323,50 @@ def test_confirm_speech_cost_accepts_only_yes(monkeypatch, capsys):
     assert "Continue? [y/N]" in captured.out
 
 
-def _mock_speech_client(*, api_key):
-    return MockSpeechClient()
+def test_mock_voice_speaks_without_a_key_or_a_prompt(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("XAI_API_KEY", raising=False)
+    transcript_path = tmp_path / "transcript.json"
+    transcript_path.write_text(
+        '[{"start": 0.0, "end": 1.0, "text": "hello"}]\n',
+        encoding="utf-8",
+    )
+    output_path = tmp_path / "voice.wav"
+
+    exit_code = main(
+        [
+            "speak",
+            str(transcript_path),
+            str(output_path),
+            "--mock-voice",
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert output_path.is_file()
+    assert "Continue?" not in captured.out
+    assert "dry run" in captured.out.lower()
+    assert _count_marker(output_path, 1000) > 0
+
+
+class _MockVoiceFactory:
+    def __init__(self, *, duration_seconds=0.01):
+        self.duration_seconds = duration_seconds
+
+    def call(self):
+        return MockSpeechClient(duration_seconds=self.duration_seconds)
+
+
+def _count_marker(path, marker):
+    wav_file = wave.open(str(path), "rb")
+    try:
+        frames = wav_file.readframes(wav_file.getnframes())
+    finally:
+        wav_file.close()
+    samples = array.array("h")
+    samples.frombytes(frames)
+    count = 0
+    for sample in samples:
+        if sample == marker:
+            count = count + 1
+    return count

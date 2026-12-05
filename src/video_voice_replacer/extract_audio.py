@@ -35,7 +35,7 @@ class ExtractAudio:
             "csv=p=0",
             self.video_path,
         ]
-        result = _run_command(command)
+        result = run_command(command)
         if result.returncode != 0:
             message = _read_failure_message(self.video_path, result.stderr)
             raise VideoUnreadable(message)
@@ -54,14 +54,14 @@ class ExtractAudio:
             "pcm_s16le",
             self.output_path,
         ]
-        result = _run_command(command)
+        result = run_command(command)
         if result.returncode != 0:
             _remove_partial_output(self.output_path)
             message = _read_failure_message(self.video_path, result.stderr)
             raise VideoUnreadable(message)
 
 
-def _run_command(command):
+def run_command(command):
     try:
         result = subprocess.run(
             command,

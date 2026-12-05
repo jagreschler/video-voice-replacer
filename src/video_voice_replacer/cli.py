@@ -3,6 +3,7 @@ import sys
 
 from video_voice_replacer.edit_command import run_edit
 from video_voice_replacer.extract_audio_command import run_extract_audio
+from video_voice_replacer.replace_audio_command import run_replace_audio
 from video_voice_replacer.speak_command import run_speak
 from video_voice_replacer.transcribe_command import run_transcribe
 
@@ -60,6 +61,19 @@ def _build_parser():
         action="store_true",
         help="Use a free local voice instead of xAI.",
     )
+    replace_parser = subparsers.add_parser(
+        "replace-audio",
+        help="Put a new voice WAV into a copy of the video.",
+    )
+    replace_parser.add_argument("video_path")
+    replace_parser.add_argument("audio_path")
+    replace_parser.add_argument(
+        "-o",
+        "--output",
+        dest="output_path",
+        required=True,
+        help="Where to write the new video.",
+    )
     return parser
 
 
@@ -67,4 +81,5 @@ COMMAND_RUNNERS = {
     "extract-audio": run_extract_audio,
     "transcribe": run_transcribe,
     "edit": run_edit,
+    "replace-audio": run_replace_audio,
 }

@@ -2,7 +2,7 @@
 
 Replaces the speech in a video with a new AI voice.
 
-This version does four steps: it copies the audio track out of a video and saves it as a WAV file, writes a timed transcript of the speech in that WAV, opens a window so you can fix the words, then speaks those words in a new voice.
+This version does five steps: it copies the audio track out of a video and saves it as a WAV file, writes a timed transcript of the speech in that WAV, opens a window so you can fix the words, speaks those words in a new voice, then puts that voice back into a copy of the video.
 
 ## Install
 
@@ -84,6 +84,14 @@ video-voice-replacer speak transcript.json voice.wav --yes
 ```
 
 The speech API is [xAI text-to-speech](https://docs.x.ai/developers/model-capabilities/audio/text-to-speech). This command uses the `eve` voice and asks for a WAV file.
+
+## Replace audio
+
+```bash
+video-voice-replacer replace-audio input.mp4 voice.wav -o output.mp4
+```
+
+`output.mp4` keeps the picture from `input.mp4` and uses the sound from `voice.wav`. The picture is copied as-is. The voice is encoded as AAC audio, which is the compressed sound most video players expect inside an MP4 file. If `voice.wav` is shorter than the video, the rest of the picture stays. If `-o` points at the input video, the command prints an error and exits with status 1, and the input file is left unchanged. A missing file or an FFmpeg failure does the same: a short error on the screen and status 1.
 
 ## Tests
 

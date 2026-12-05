@@ -218,7 +218,7 @@ The separator does not print Demucs's progress bar. The first run downloads the 
 
 Demucs's `save_audio` defaults to 16-bit PCM and `clip="rescale"`. Rescale divides the whole stem down when any sample peaks over full scale. The background is the sum of drums, bass, and other, so that sum often peaks over 1.0, and the saved background would be quieter than the mix it came from.
 
-`save_audio(..., as_float=True, bits_per_sample=32, clip="none")` turns off that rescale, but Demucs 4.1 still runs `wav.clamp(-1, 1)` inside its float WAV writer. A sample of 1.5 would be stored as 1.0. The separator therefore writes the 32-bit float WAV itself: format code 3 (IEEE float), no rescale and no clamp. A stem that peaks at 1.5 is stored as 1.5. FFmpeg reads that file (`pcm_f32le`). `replace-audio` already passes the WAV path to FFmpeg, so the later mix can use these files without a change to that command.
+`save_audio(..., as_float=True, bits_per_sample=32, clip="none")` turns off that rescale, but Demucs 4.1 still runs `wav.clamp(-1, 1)` inside its float WAV writer. A sample of 1.5 would be stored as 1.0. `write_float_wav` in `float_wav_writer.py` writes the 32-bit float WAV: format code 3 (IEEE float), no rescale and no clamp. A stem that peaks at 1.5 is stored as 1.5. `VoiceSeparator` calls that function and does not know the RIFF layout. FFmpeg reads the file (`pcm_f32le`). `replace-audio` already passes the WAV path to FFmpeg, so the later mix can use these files without a change to that command.
 
 ### The device lives in one place
 

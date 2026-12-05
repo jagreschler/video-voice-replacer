@@ -128,7 +128,7 @@ def test_mock_voice_speaks_without_a_key_or_a_prompt(tmp_path, monkeypatch, caps
     assert output_path.is_file()
     assert "Continue?" not in captured.out
     assert "dry run" in captured.out.lower()
-    assert _count_marker(output_path, 1000) > 0
+    assert _peak(_read_samples(output_path)) > 3000
 
 
 class _MockVoiceFactory:
@@ -139,7 +139,7 @@ class _MockVoiceFactory:
         return MockSpeechClient(duration_seconds=self.duration_seconds)
 
 
-def _count_marker(path, marker):
+def _read_samples(path):
     wav_file = wave.open(str(path), "rb")
     try:
         frames = wav_file.readframes(wav_file.getnframes())
@@ -147,8 +147,13 @@ def _count_marker(path, marker):
         wav_file.close()
     samples = array.array("h")
     samples.frombytes(frames)
-    count = 0
+    return samples
+
+
+def _peak(samples):
+    loudest = 0
     for sample in samples:
-        if sample == marker:
-            count = count + 1
-    return count
+        level = abs(sample)
+        if level > loudest:
+            loudest = level
+    return loudest

@@ -93,6 +93,7 @@ def test_call_publishes_video_audio_replaced(replacement):
     assert event_details["audio_path"] == str(replacement.voice_path)
     assert event_details["output_path"] == str(replacement.output_path)
     assert "background_path" not in event_details
+    assert "original_path" not in event_details
 
 
 def _mean_volume_near(path, frequency):

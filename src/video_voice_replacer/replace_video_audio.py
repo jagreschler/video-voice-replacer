@@ -5,7 +5,6 @@ from video_voice_replacer.build_replace_audio_command import BuildReplaceAudioCo
 from video_voice_replacer.errors import (
     AudioReplaceFailed,
     AudioUnreadable,
-    OutputMatchesInput,
     VideoUnreadable,
 )
 from video_voice_replacer.events import EVENT_VIDEO_AUDIO_REPLACED
@@ -14,6 +13,8 @@ from video_voice_replacer.ffmpeg_runner import (
     remove_partial_output,
     run_command,
 )
+from video_voice_replacer.require_distinct_output import RequireDistinctOutput
+from video_voice_replacer.require_original_voice import RequireOriginalVoice
 
 
 class ReplaceVideoAudio:
@@ -25,6 +26,7 @@ class ReplaceVideoAudio:
         output_path,
         event_bus,
         background_path=None,
+        original_path=None,
     ):
         self.video_path = str(video_path)
         self.audio_path = str(audio_path)
@@ -33,42 +35,28 @@ class ReplaceVideoAudio:
         self.background_path = None
         if background_path is not None:
             self.background_path = str(background_path)
+        self.original_path = None
+        if original_path is not None:
+            self.original_path = str(original_path)
 
     def call(self):
         self._require_output_differs_from_inputs()
         self._require_video_file()
         self._require_audio_file()
         self._require_background_file()
+        self._require_original_file()
         self._write_replaced_video()
         self._publish_replaced()
 
     def _require_output_differs_from_inputs(self):
-        video_message = (
-            "The output path is the same as the input video: "
-            f"{self.video_path}"
+        command = RequireDistinctOutput(
+            output_path=self.output_path,
+            video_path=self.video_path,
+            audio_path=self.audio_path,
+            background_path=self.background_path,
+            original_path=self.original_path,
         )
-        self._require_output_is_not_same_file_as(self.video_path, video_message)
-        voice_message = (
-            "The output path is the same as the new voice audio: "
-            f"{self.audio_path}"
-        )
-        self._require_output_is_not_same_file_as(self.audio_path, voice_message)
-        if self.background_path is None:
-            return
-        background_message = (
-            "The output path is the same as the background audio: "
-            f"{self.background_path}"
-        )
-        self._require_output_is_not_same_file_as(self.background_path, background_message)
-
-    def _require_output_is_not_same_file_as(self, input_path, message):
-        input_file = Path(input_path)
-        output_file = Path(self.output_path)
-        same_path = input_file.resolve() == output_file.resolve()
-        both_exist = input_file.exists() and output_file.exists()
-        same_file = both_exist and input_file.samefile(output_file)
-        if same_path or same_file:
-            raise OutputMatchesInput(message)
+        command.call()
 
     def _require_video_file(self):
         video_file = Path(self.video_path)
@@ -94,6 +82,10 @@ class ReplaceVideoAudio:
                 f"{self.background_path}"
             )
 
+    def _require_original_file(self):
+        require_original = RequireOriginalVoice(original_path=self.original_path)
+        require_original.call()
+
     def _write_replaced_video(self):
         background_format = self._read_background_format()
         builder = BuildReplaceAudioCommand(
@@ -102,6 +94,7 @@ class ReplaceVideoAudio:
             output_path=self.output_path,
             background_path=self.background_path,
             background_format=background_format,
+            original_path=self.original_path,
         )
         command = builder.call()
         result = run_command(command)
@@ -129,4 +122,6 @@ class ReplaceVideoAudio:
         }
         if self.background_path is not None:
             details["background_path"] = self.background_path
+        if self.original_path is not None:
+            details["original_path"] = self.original_path
         self.event_bus.publish(EVENT_VIDEO_AUDIO_REPLACED, **details)

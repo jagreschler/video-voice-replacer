@@ -73,7 +73,7 @@ def test_a_blank_line_stays_silent_while_fitting(tmp_path):
         event_bus=event_bus,
         speech_client=speech_client,
         confirmer=_accept,
-        voice_id="eve",
+        voice_label="eve",
         fit_clip=FitClipToLength,
     )
 
@@ -100,5 +100,5 @@ def _short_slots(tmp_path):
     return transcript_path, output_path
 
 
-def _accept(*, voice_id, character_count, estimated_dollars):
+def _accept(*, voice_label, character_count, estimated_dollars):
     return True

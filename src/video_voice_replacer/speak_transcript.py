@@ -22,8 +22,7 @@ class SpeakTranscript:
         event_bus,
         speech_client,
         confirmer,
-        voice_id,
-        require_known_voice=None,
+        voice_label,
         fit_clip=None,
     ):
         self.transcript_path = str(transcript_path)
@@ -31,8 +30,7 @@ class SpeakTranscript:
         self.event_bus = event_bus
         self.speech_client = speech_client
         self.confirmer = confirmer
-        self.voice_id = voice_id
-        self.require_known_voice = require_known_voice
+        self.voice_label = voice_label
         self.fit_clip = fit_clip
         self.fitted_count = 0
         self.limit_count = 0
@@ -41,11 +39,9 @@ class SpeakTranscript:
         segments = read_transcript(self.transcript_path)
         if every_segment_is_blank(segments):
             raise SpeechFailed(BLANK_TRANSCRIPT_MESSAGE)
-        if self.require_known_voice is not None:
-            self.require_known_voice.call()
         cost = estimate_speech_cost(segments)
         confirmed = self.confirmer(
-            voice_id=self.voice_id,
+            voice_label=self.voice_label,
             character_count=cost.character_count,
             estimated_dollars=cost.estimated_dollars,
         )

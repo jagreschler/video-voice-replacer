@@ -1,6 +1,6 @@
-def confirm_speech_cost(*, voice_id, character_count, estimated_dollars):
+def confirm_speech_cost(*, voice_label, character_count, estimated_dollars):
     print_cost_summary(
-        heading=f"Voice: {voice_id}",
+        heading=f"Voice: {voice_label}",
         character_count=character_count,
         estimated_dollars=estimated_dollars,
     )
@@ -8,25 +8,17 @@ def confirm_speech_cost(*, voice_id, character_count, estimated_dollars):
     return accepted
 
 
-def accept_free_speech(*, voice_id, character_count, estimated_dollars):
+def accept_free_speech(*, voice_label, character_count, estimated_dollars):
     return True
 
 
-def accept_speech_cost(*, voice_id, character_count, estimated_dollars):
+def accept_speech_cost(*, voice_label, character_count, estimated_dollars):
     print_cost_summary(
-        heading=f"Voice: {voice_id}",
+        heading=f"Voice: {voice_label}",
         character_count=character_count,
         estimated_dollars=estimated_dollars,
     )
     return True
-
-
-def print_speech_cost(*, voice_id, character_count, estimated_dollars):
-    print_cost_summary(
-        heading=f"Voice: {voice_id}",
-        character_count=character_count,
-        estimated_dollars=estimated_dollars,
-    )
 
 
 def confirm_sample_cost(*, voice_count, character_count, estimated_dollars):

@@ -126,7 +126,7 @@ The editor and the overrun warning both show a time as `0:05.1`. The formatting 
 
 ### The command only orchestrates
 
-`SpeakTranscript` reads the transcript, estimates the cost, asks the confirmer, synthesizes each line, asks for a timeline, writes the file, and publishes the event. It does not parse WAV bytes. Reading and writing those bytes is `wav_file.py` (`WavClip`, `read_wav_clip`, `encode_wav`). Placing the clips on the clock is `wav_timeline.py` (`build_wav_timeline`). The yes/no cost question is `cost_prompt.py`: `confirm_speech_cost`, `accept_speech_cost`, and `print_speech_cost`. `speak_command.py` reads the API key, picks one of those confirmers, and prints `Cancelled.` or the shift warnings. The same exit path returns 0 once.
+`SpeakTranscript` reads the transcript, estimates the cost, asks the confirmer, synthesizes each line, asks for a timeline, writes the file, and publishes the event. It does not parse WAV bytes. Reading and writing those bytes is `wav_file.py` (`WavClip`, `read_wav_clip`, `encode_wav`). Placing the clips on the clock is `wav_timeline.py` (`build_wav_timeline`). The yes/no cost question is `cost_prompt.py`: `confirm_speech_cost` and `accept_speech_cost`. Both print `Voice: <label>` through `print_cost_summary`. `speak_command.py` reads the API key, picks one of those confirmers, and prints `Cancelled.` or the shift warnings. The same exit path returns 0 once.
 
 ### One place chooses the voice client
 
@@ -284,7 +284,7 @@ Listing does not synthesize speech, so xAI does not charge for it. There is no c
 
 ### speak --voice
 
-`--voice` sets the voice id sent as `voice_id` in the text-to-speech POST. The default is still `eve`, so a command that does not pass `--voice` behaves as it did before. `XAI_TTS_VOICE_ID` remains that default. The request uses the id it was given instead of always reading the constant inside `synthesize`. `BuildSpeechClient` passes the id into `XaiSpeechClient`. `SpeakTranscript` passes the same id to the confirmer. `print_speech_cost` prints `Voice: <id>` on its own line, before the character count, so the cost question names the voice you are about to buy. `--yes` prints that same line and still skips the question.
+`--voice` sets the voice id sent as `voice_id` in the text-to-speech POST. The default is still `eve`, so a command that does not pass `--voice` behaves as it did before. `XAI_TTS_VOICE_ID` remains that default. The request uses the id it was given instead of always reading the constant inside `synthesize`. `BuildSpeechClient` passes the id into `XaiSpeechClient`. `SpeakTranscript` passes that text to the confirmer as `voice_label`. `confirm_speech_cost` and `accept_speech_cost` print `Voice: <label>` through `print_cost_summary`, on its own line before the character count, so the cost question names the voice you are about to buy. `--yes` prints that same line and still skips the question.
 
 xAI compares voice ids without caring about capital letters. `eve`, `Eve`, and `EVE` are one voice. This command does not rewrite the id. It sends the letters you typed, and the cost line shows those same letters.
 
@@ -328,7 +328,7 @@ xAI streams the speech WAV, and the RIFF and data sizes in that header are the p
 
 ### One cost printer and one speech client
 
-`print_cost_summary` prints the heading, the character line, and the dollar line. `ask_to_continue` prints `Continue? [y/N]` and returns the answer. The confirm functions call both. The accept functions and `print_speech_cost` call only the printer. `speak` still prints `Voice: <id>` as the heading. `sample-voices` still prints `1 voice` or `N voices`. The words a person sees stay the same.
+`print_cost_summary` prints the heading, the character line, and the dollar line. `ask_to_continue` prints `Continue? [y/N]` and returns the answer. The confirm functions call both. `accept_speech_cost` and `accept_sample_cost` call only the printer. `speak` prints `Voice: <label>` as the heading. `sample-voices` still prints `1 voice` or `N voices`. The words a person sees stay the same.
 
 `BuildSpeechClient` is the only place that chooses `MockSpeechClient` or `XaiSpeechClient`. The voice id is set when the builder is created, and `call()` takes no arguments. `speak` builds one client for the voice it parsed. `sample-voices` builds one `BuildSpeechClient` per voice through `VoiceSpeechClients`. A missing or blank key still fails through `require_api_key`.
 
@@ -344,7 +344,7 @@ Jason cleared the words of the first two transcript lines in `edit` to drop a vo
 
 ### A blank line is silence
 
-`segment_text_is_blank` is true when `strip()` leaves nothing. That covers an empty string and a line that is only spaces. `estimate_speech_cost` skips those segments, so they are not in the character count. A line that still has a word keeps every character, including a space next to the word. `SpeakTranscript` does not call `synthesize` for a blank segment. The timeline still has that segment. Its clip is a `silent_clip`: same sample rate and channels as the spoken audio, and zero frames. The slot from `start` to `end` stays zero, so a later line is still placed at its own `start`. If every segment is blank, including a transcript with no lines, `SpeakTranscript` raises `SpeechFailed` with `Every line is blank, so there is nothing to speak.` before the voice check and before the cost question. `run_speak` prints that line and exits 1. Nothing is sent to xAI.
+`segment_text_is_blank` is true when `strip()` leaves nothing. That covers an empty string and a line that is only spaces. `estimate_speech_cost` skips those segments, so they are not in the character count. A line that still has a word keeps every character, including a space next to the word. `SpeakTranscript` does not call `synthesize` for a blank segment. The timeline still has that segment. Its clip is a `silent_clip`: same sample rate and channels as the spoken audio, and zero frames. The slot from `start` to `end` stays zero, so a later line is still placed at its own `start`. If every segment is blank, including a transcript with no lines, `SpeakTranscript` raises `SpeechFailed` with `Every line is blank, so there is nothing to speak.` before the cost question. `run_speak` prints that line and exits 1. Nothing is sent to xAI.
 
 ### Check the voice before the cost question
 
@@ -405,3 +405,31 @@ When the clamp is what actually gets applied, the clip may still be longer than 
 ### One summary line
 
 After the WAV is written, `SpeakTranscript` publishes `EVENT_LINES_FITTED` with `fitted_count` and `limit_count`. The CLI prints `Fitted 12 lines to the original timing (3 hit the speed limit).` One fitted line says `1 line`. Zero and every other count say `lines`. The command does not print. `fitted_count` is how many lines had their speed changed. `limit_count` is how many of those stopped at 0.8× or 1.35×. A line inside the 5% band counts as neither. The event is not published when `--no-fit-timing` is set, and it is not published when the cost question is cancelled.
+
+## 2026-12-06 — Use a voice cloned in the console
+
+Jason cloned a voice in the xAI console and wanted `speak --voice` to accept that id. Built-in voices still come from `GET https://api.x.ai/v1/tts/voices`. Custom voices are not in that list. They are returned only by `GET https://api.x.ai/v1/custom-voices`, documented on the [custom voices](https://docs.grok.com/developers/model-capabilities/audio/custom-voices) page. The body is `{"voices": [{"voice_id", "name", ...}], "pagination_token"}`. `pagination_token` is null when there is no next page. A custom `voice_id` is sent to `POST /v1/tts` the same way as a built-in id.
+
+### No create command
+
+`POST /v1/custom-voices` needs an Enterprise plan. The console creates a voice for free, up to 30 per team, and only in the United States except Illinois. This program does not upload a clip or create a voice. The person clones it in the console, copies the voice id from the card's three-dot menu, and passes that id to `speak`. Only clone a voice you have permission to use.
+
+### The catalog reads both lists
+
+`XaiVoiceCatalog.list_voices` still reads only the built-in list. `sample-voices` uses that method, so it still speaks the built-in voices and does not spend money on a custom voice. `list_custom_voices` reads the custom list. It follows `pagination_token` until the token is missing, null, or empty, and it stops if a token comes back again. The usual team has at most 30 voices and the default page holds 100, so one response is the normal case. A voice on a later page is still accepted. The request uses the same Bearer key and the same `SpeechFailed` messages as the built-in list. Tests pass a fake `urlopen`. They do not call xAI.
+
+### A custom voice is resolved before speech
+
+`ResolveVoice` replaced `RequireKnownVoice`. `call()` returns the voice id to send. `run_speak` runs that command before it builds the speech client, and only when `--mock-voice` is off. `BuildSpeechClient` is constructed with the returned id, so `XaiSpeechClient` is created with the voice it will send. Nothing writes `voice_id` onto a client that already exists. `voice_label` lives in its own module. `SpeakTranscript` receives that string as `voice_label` and passes the same keyword to the confirmer (`confirm_speech_cost`, `accept_speech_cost`, or `accept_free_speech`). The cost line prints that label. It does not resolve voices and it does not know the catalog.
+
+Resolution runs before the transcript is read. An all-blank transcript with an unknown voice, or with two custom voices of the same name, prints that voice error and never reaches `Every line is blank, so there is nothing to speak.` A known voice on an all-blank transcript still prints the blank-line error, still skips the cost question, and still writes no WAV.
+
+An id is checked first, built-in list then custom list, with `casefold()`. A match returns the letters you typed, so `Eve` is still sent as `Eve` and the cost line stays `Voice: Eve`. Ids win over names: a custom voice named `eve` does not steal `--voice eve` from the built-in id.
+
+If the text is not an id, custom voice names are compared with `casefold()` after `strip()`. One match returns that voice's id. The cost line is `Voice: <typed name> (<id>)`, for example `Voice: Jason Narrator (nlbqfwie)`. Two or more matches raise `SpeechFailed` with `More than one custom voice is named <name>: <id>, <id>. Use the id instead.` The ids stay in catalog order. Speak prints that line, exits 1, and writes no WAV. A built-in voice's display name is not a match unless it is also an id. No match is still `Unknown voice: <id>. Run video-voice-replacer voices to see the choices.`
+
+If either list raises `SpeechFailed`, `call()` returns the typed value and speak still asks the cost question. A failed list must not stop a voice xAI would have accepted.
+
+### The voices command shows them apart
+
+`ListVoices.call` returns one `VoiceListing`: the built-in `voices`, the `custom_voices`, and `custom_list_note`. The note is `None` when the custom list loaded. `EVENT_VOICES_LISTED` carries the built-in ids, then the custom ids. The CLI prints from that result. The built-in lines are unchanged. When there is at least one custom voice, it prints a blank line, the heading `Custom voices`, then one line per voice: the voice id, two spaces, and the name. An empty custom list prints nothing else. If the custom request fails, the built-in lines still print, then `Custom voices could not be loaded.`, and the command exits 0. The built-in failure messages are unchanged: a rejected key or a network error on the built-in list still exits 1 and prints no voices.

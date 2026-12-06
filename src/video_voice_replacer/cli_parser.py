@@ -29,7 +29,7 @@ def build_parser():
     edit_parser.add_argument("transcript_path")
     subparsers.add_parser(
         "voices",
-        help="List the built-in xAI voices.",
+        help="List built-in xAI voices and custom voices.",
     )
     sample_parser = subparsers.add_parser(
         "sample-voices",

@@ -1,8 +1,8 @@
-import json
 import urllib.error
 import urllib.request
 
 from tests.speech_response_body import SpeechResponseBody
+from tests.voice_sample_server import install_catalog_api
 from video_voice_replacer.cli import main
 
 
@@ -12,28 +12,25 @@ def test_voices_prints_each_voice(monkeypatch, capsys):
         {"voice_id": "eve", "name": "Eve"},
         {"voice_id": "ara", "name": "Ara"},
     ]
-    seen = {}
-
-    def succeed(request, timeout=None):
-        seen["url"] = request.full_url
-        seen["method"] = request.get_method()
-        seen["authorization"] = request.get_header("Authorization")
-        body = json.dumps({"voices": voices}).encode("utf-8")
-        return SpeechResponseBody(body)
-
-    monkeypatch.setattr(urllib.request, "urlopen", succeed)
+    seen = install_catalog_api(
+        monkeypatch,
+        voices=voices,
+        custom_voices=[],
+    )
 
     exit_code = main(["voices"])
 
     captured = capsys.readouterr()
     lines = captured.out.splitlines()
+    builtin_call = seen["calls"][0]
     assert exit_code == 0
-    assert seen["url"] == "https://api.x.ai/v1/tts/voices"
-    assert seen["method"] == "GET"
-    assert seen["authorization"] == "Bearer test-key"
+    assert builtin_call["url"] == "https://api.x.ai/v1/tts/voices"
+    assert builtin_call["method"] == "GET"
+    assert builtin_call["authorization"] == "Bearer test-key"
     for voice in voices:
         line = f"{voice['voice_id']}  {voice['name']}"
         assert line in lines
+    assert "Custom voices" not in captured.out
     assert "Continue?" not in captured.out
     assert "Estimated cost" not in captured.out
 

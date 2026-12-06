@@ -88,7 +88,7 @@ The window uses Tkinter, which is part of Python, though some installs leave it 
 
 ## List voices
 
-xAI has several built-in voices. This command prints one line for each voice: the voice id, then the name. Listing is free. It does not ask a cost question, and it does not speak.
+xAI has several built-in voices. This command prints one line for each voice: the voice id, then the name. Custom voices you cloned are printed after those, under the heading `Custom voices`, in that same shape. If you have none, that heading is left out. If the custom list cannot be loaded, the built-in voices still print, followed by `Custom voices could not be loaded.` Listing is free. It does not ask a cost question, and it does not speak.
 
 ```bash
 export XAI_API_KEY="paste-your-key-here"
@@ -98,6 +98,28 @@ video-voice-replacer voices
 A line looks like `eve  Eve`. That is the voice id, two spaces, then the name. The id is the word you pass to `speak --voice`. The name is the label xAI gives that voice.
 
 If `XAI_API_KEY` is missing or blank, the command prints a short error and exits 1. It does not call xAI. If xAI rejects the key, or the network fails, the command prints a short error and exits 1.
+
+## Clone an existing voice
+
+You can speak with a voice you cloned in the [xAI console](https://docs.grok.com/developers/model-capabilities/audio/custom-voices). Creating a voice through the API needs an Enterprise plan, so this program does not create one.
+
+1. Run `separate-voice` to get `voice.wav` with just the speaker.
+
+```bash
+video-voice-replacer separate-voice input.wav --voice voice.wav --background background.wav
+```
+
+2. Trim it to 30–120 seconds of clean speech with one person.
+
+```bash
+ffmpeg -i voice.wav -ss 0 -t 90 clone-sample.wav
+```
+
+3. In the xAI console, create a custom voice and upload the clip (free, up to 30 voices, US only except Illinois). Then use the card's three-dot menu, Copy Voice ID.
+4. Run `video-voice-replacer voices` to see it.
+5. Run `video-voice-replacer speak transcript.json new-voice.wav --voice <your-id>` or `video-voice-replacer speak transcript.json new-voice.wav --voice "<voice name>"`.
+
+Only clone a voice you have permission to use.
 
 ## Hear a sample of each voice
 
@@ -164,7 +186,7 @@ Continue? [y/N]
 video-voice-replacer speak transcript.json new-voice.wav --voice ara
 ```
 
-xAI treats voice ids as the same regardless of capital letters, so `ara`, `Ara`, and `ARA` are one voice. The command sends the id you typed. Before the cost question, a real run checks that id against the list from `voices`. If it is not there, the command prints `Unknown voice: <id>. Run video-voice-replacer voices to see the choices.` and exits 1. It does not ask about cost, and no WAV is written. If the list cannot be loaded, speak continues and asks the cost question as usual. `--mock-voice` does not check the list.
+xAI treats voice ids as the same regardless of capital letters, so `ara`, `Ara`, and `ARA` are one voice. You can also pass a custom voice's name, such as `--voice "Jason Narrator"`. Before the cost question, a real run resolves that value. An id match wins, including a custom voice id, and the cost line stays `Voice: <what you typed>`. If it is not an id, and exactly one custom voice has that name (capital letters and outer spaces do not matter), speak sends that voice's id. The cost line then shows the name and the id, for example `Voice: Jason Narrator (nlbqfwie)`. If two custom voices share the name, the command prints `More than one custom voice is named Jason Narrator: abc123xy, nlbqfwie. Use the id instead.` and exits 1. It does not ask about cost, and no WAV is written. Anything else still prints `Unknown voice: <id>. Run video-voice-replacer voices to see the choices.` and exits 1. If a list cannot be loaded, speak continues with the value you typed and asks the cost question as usual. `--mock-voice` does not check the list.
 
 If xAI rejects the speech request, the message includes the short reason xAI sent, for example `xAI text-to-speech failed (400): text must not be empty`. A rejected API key still says `xAI rejected the API key.`
 

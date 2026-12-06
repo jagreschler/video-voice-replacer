@@ -299,3 +299,37 @@ The `--voice` default in the parser is `XAI_TTS_VOICE_ID`, the same constant the
 xAI streams the speech WAV. While those bytes are still arriving, the file does not know how long the audio will be. The RIFF size and the data size in the header are a placeholder, `0xFFFFFFFF`, which means "unknown." Python's `wave` module treats that number as a real length. `getnframes()` then reports about two billion frames for a short clip. `build_wav_timeline` would build a timeline that long, and writing the WAV header would crash, because a length in a WAV file has to fit in 32 bits.
 
 `read_wav_clip` reads every frame that is actually in the file. The frame count is `len(frames) // (sample_width * channel_count)`. The header's frame count is not used. A finished WAV, whose header already matches its audio, still gets the same count.
+
+## 2026-12-05 — Hear a sample of each voice
+
+`voices` prints the ids. `sample-voices` speaks one sentence in each of those voices and saves a WAV named after the voice id, so you can listen before `speak --voice`. The default sentence is `Hi, this is how I sound reading your video.` `--text` replaces it.
+
+The files stay on disk. A real run uses `~/video-voice-replacer/voice-samples` (`Path.home()` plus those two names). `--mock-voice` uses `mock-voice-samples` in that same home folder, so a fake WAV is not saved as a real sample. `--out-dir` chooses another folder. The folder is created when a sample is about to be written. If `<voice id>.wav` is already there, that voice is skipped: no speech request, and the line `eve: already saved`. The cost question counts only the voices that still need a file. The character total is the length of the sentence times that number of voices, at the same $15 per 1,000,000 characters as `speak`. If every sample is already saved, the command says so, prints the folder, asks nothing, and exits 0. `--force` speaks every voice again and replaces the files. `--yes` prints the cost and skips the question. Cancelling writes nothing new and exits 0.
+
+`--mock-voice` skips the key, the cost question, and xAI. It uses a fixed list of two voices, `eve` and `ara`, and `MockSpeechClient` writes the WAVs into the mock folder. The dry-run sentence is printed only when a sample is about to be written. A folder that already has every sample stays quiet and free. Tests pass their own catalog into `SampleVoices`, the same way `ListVoices` tests pass a catalog.
+
+One voice can fail, for example a 404. The command prints a short line that starts with that voice id and keeps going. The other WAVs are still written. `EVENT_VOICE_SAMPLED` is published only after a WAV is written, with `voice_id` and `output_path`. The command exits 1 if any voice failed. It then prints the folder and `Pick one with: video-voice-replacer speak --voice <id>`.
+
+`SampleVoices.call` lists the voices, skips files that are already saved, asks the confirmer, then speaks. The CLI in `sample_voices_command.py` checks the key with `require_api_key`, builds `XaiVoiceCatalog` or the fixed mock list, and builds one speech client per voice. A missing key still prints `Set XAI_API_KEY to your xAI API key.` and exits 1 before any request. A catalog failure uses the same messages as `voices`.
+
+## 2026-12-06 — Sample voices, after review
+
+### Mock samples stay out of the real folder
+
+`--mock-voice` with no `--out-dir` used to write `eve.wav` and `ara.wav` into `~/video-voice-replacer/voice-samples`. The next real run saw those files and skipped the voices, so the fake audio was treated as a saved xAI sample. Mock mode now defaults to `~/video-voice-replacer/mock-voice-samples`. `--out-dir` still chooses the folder when you pass one. A real run with no `--out-dir` still uses `voice-samples`.
+
+### A sample WAV has a real length
+
+xAI streams the speech WAV, and the RIFF and data sizes in that header are the placeholder `0xFFFFFFFF`. `speak` already turns those bytes into a timeline with `read_wav_clip`, which counts the frames that were actually read. A sample was being saved as the raw bytes, and a player such as QuickTime can refuse that file. `SampleVoices` now reads the clip and writes it again with `encode_wav`, the same writer the timeline uses. The saved file has the true sizes. Python's `wave` module then reports the real frame count.
+
+### Skip and failure are events
+
+`SampleVoices` does not print. A voice that already has a file publishes `EVENT_VOICE_SAMPLE_SKIPPED` with `voice_id` and `output_path`. A voice that fails publishes `EVENT_VOICE_SAMPLE_FAILED` with `voice_id` and `message`. `EVENT_VOICE_SAMPLED` is still only for a file that was written. The CLI subscribes two small handlers. They print the same lines as before: `eve: already saved` and `eve: <message>`.
+
+### One cost printer and one speech client
+
+`print_cost_summary` prints the heading, the character line, and the dollar line. `ask_to_continue` prints `Continue? [y/N]` and returns the answer. The confirm functions call both. The accept functions and `print_speech_cost` call only the printer. `speak` still prints `Voice: <id>` as the heading. `sample-voices` still prints `1 voice` or `N voices`. The words a person sees stay the same.
+
+`BuildSpeechClient` is the only place that chooses `MockSpeechClient` or `XaiSpeechClient`. The voice id is set when the builder is created, and `call()` takes no arguments. `speak` builds one client for the voice it parsed. `sample-voices` builds one `BuildSpeechClient` per voice through `VoiceSpeechClients`. A missing or blank key still fails through `require_api_key`.
+
+Bytes that are not a WAV, including a file that ends early, become `SpeechFailed` inside `read_wav_clip`, with `xAI sent back audio I couldn't read.` `SampleVoices` already treats `SpeechFailed` as one voice failing, so the other samples are still saved and the run does not end in a traceback.

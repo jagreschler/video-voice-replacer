@@ -22,11 +22,16 @@ class WavClip:
 
 
 def read_wav_clip(wav_bytes):
-    buffer = io.BytesIO(wav_bytes)
     try:
-        wav_file = wave.open(buffer, "rb")
-    except wave.Error as error:
-        raise SpeechFailed("Could not read the speech audio.") from error
+        clip = _clip_from_bytes(wav_bytes)
+    except (wave.Error, EOFError) as error:
+        raise SpeechFailed("xAI sent back audio I couldn't read.") from error
+    return clip
+
+
+def _clip_from_bytes(wav_bytes):
+    buffer = io.BytesIO(wav_bytes)
+    wav_file = wave.open(buffer, "rb")
     try:
         channel_count = wav_file.getnchannels()
         sample_width = wav_file.getsampwidth()

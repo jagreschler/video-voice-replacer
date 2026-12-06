@@ -5,6 +5,9 @@ EVENT_SPEECH_SYNTHESIZED = "speech_synthesized"
 EVENT_VIDEO_AUDIO_REPLACED = "video_audio_replaced"
 EVENT_VOICE_SEPARATED = "voice_separated"
 EVENT_VOICES_LISTED = "voices_listed"
+EVENT_VOICE_SAMPLED = "voice_sampled"
+EVENT_VOICE_SAMPLE_SKIPPED = "voice_sample_skipped"
+EVENT_VOICE_SAMPLE_FAILED = "voice_sample_failed"
 
 
 class EventBus:

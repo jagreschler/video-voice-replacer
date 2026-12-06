@@ -6,13 +6,9 @@ class FixedVoiceCatalog:
         self.custom_voices = custom_voices
 
     def list_voices(self):
-        voices = []
-        for voice in self.voices:
-            voices.append(voice)
+        voices = list(self.voices)
         return voices
 
     def list_custom_voices(self):
-        voices = []
-        for voice in self.custom_voices:
-            voices.append(voice)
+        voices = list(self.custom_voices)
         return voices

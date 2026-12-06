@@ -19,23 +19,23 @@ def run_list_voices(parsed):
     event_bus = EventBus()
     command = ListVoices(catalog=catalog, event_bus=event_bus)
     try:
-        voices = command.call()
+        listing = command.call()
     except SpeechFailed as error:
         print(error, file=sys.stderr)
         return 1
-    for voice in voices:
+    for voice in listing.voices:
         print(f"{voice.voice_id}  {voice.name}")
-    print_custom_voices(command)
+    print_custom_voices(listing)
     return 0
 
 
-def print_custom_voices(command):
-    if command.custom_list_note != "":
-        print(command.custom_list_note)
+def print_custom_voices(listing):
+    if listing.custom_list_note is not None:
+        print(listing.custom_list_note)
         return
-    if len(command.custom_voices) == 0:
+    if len(listing.custom_voices) == 0:
         return
     print("")
     print("Custom voices")
-    for voice in command.custom_voices:
+    for voice in listing.custom_voices:
         print(f"{voice.voice_id}  {voice.name}")

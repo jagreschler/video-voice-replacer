@@ -17,9 +17,10 @@ def test_list_voices_returns_each_voice_from_the_catalog():
     event_bus.subscribe(EVENT_VOICES_LISTED, received_events.append)
     command = ListVoices(catalog=catalog, event_bus=event_bus)
 
-    listed = command.call()
+    listing = command.call()
 
-    assert listed == voices
+    assert listing.voices == voices
+    assert listing.custom_list_note is None
     assert catalog.calls == 1
     assert len(received_events) == 1
     event_details = received_events[0]

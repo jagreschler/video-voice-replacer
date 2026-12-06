@@ -23,11 +23,11 @@ class XaiVoiceCatalog:
     def list_custom_voices(self):
         voices = []
         token = None
-        requested_tokens = []
+        seen_tokens = set()
         while True:
-            if token in requested_tokens:
+            if token in seen_tokens:
                 return voices
-            requested_tokens.append(token)
+            seen_tokens.add(token)
             url = _custom_voices_url(token)
             payload = _read_payload(self.api_key, url)
             page = _voices_from_payload(payload)

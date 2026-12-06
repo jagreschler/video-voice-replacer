@@ -1,5 +1,3 @@
-import pytest
-
 from video_voice_replacer.errors import SpeechFailed
 from video_voice_replacer.events import EVENT_VOICES_LISTED, EventBus
 from video_voice_replacer.list_voices import ListVoices
@@ -15,11 +13,11 @@ def test_listed_event_includes_a_custom_voice_id():
     event_bus.subscribe(EVENT_VOICES_LISTED, received_events.append)
     command = ListVoices(catalog=catalog, event_bus=event_bus)
 
-    listed = command.call()
+    listing = command.call()
 
-    assert listed == [eve]
-    assert command.custom_voices == [custom]
-    assert command.custom_list_note == ""
+    assert listing.voices == [eve]
+    assert listing.custom_voices == [custom]
+    assert listing.custom_list_note is None
     assert catalog.custom_calls == 1
     event_details = received_events[0]
     assert event_details["voice_ids"] == ["eve", "nlbqfwie"]
@@ -33,11 +31,11 @@ def test_builtin_voices_stay_when_the_custom_list_fails():
     event_bus.subscribe(EVENT_VOICES_LISTED, received_events.append)
     command = ListVoices(catalog=catalog, event_bus=event_bus)
 
-    listed = command.call()
+    listing = command.call()
 
-    assert listed == [eve]
-    assert command.custom_voices == []
-    assert command.custom_list_note == "Custom voices could not be loaded."
+    assert listing.voices == [eve]
+    assert listing.custom_voices == []
+    assert listing.custom_list_note == "Custom voices could not be loaded."
     event_details = received_events[0]
     assert event_details["voice_ids"] == ["eve"]
 
@@ -48,10 +46,10 @@ def test_an_empty_custom_list_adds_no_note():
     event_bus = EventBus()
     command = ListVoices(catalog=catalog, event_bus=event_bus)
 
-    command.call()
+    listing = command.call()
 
-    assert command.custom_voices == []
-    assert command.custom_list_note == ""
+    assert listing.custom_voices == []
+    assert listing.custom_list_note is None
 
 
 class _Catalog:

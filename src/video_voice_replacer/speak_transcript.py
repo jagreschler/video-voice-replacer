@@ -69,8 +69,8 @@ class SpeakTranscript:
                 continue
             wav_bytes = self.speech_client.synthesize(segment.text)
             clip = read_wav_clip(wav_bytes)
-            fitted = self._fit_line(segment, clip)
-            spoken.append(fitted)
+            fitted_clip = self._fit_line(segment, clip)
+            spoken.append(fitted_clip)
         clips = _clips_with_silence(segments, spoken)
         return clips
 
@@ -79,12 +79,12 @@ class SpeakTranscript:
             return clip
         target_seconds = segment.end - segment.start
         command = self.fit_clip(clip=clip, target_seconds=target_seconds)
-        fitted = command.call()
+        fitted_clip = command.call()
         if command.fitted:
             self.fitted_count = self.fitted_count + 1
         if command.hit_speed_limit:
             self.limit_count = self.limit_count + 1
-        return fitted
+        return fitted_clip
 
     def _publish_fit(self):
         if self.fit_clip is None:

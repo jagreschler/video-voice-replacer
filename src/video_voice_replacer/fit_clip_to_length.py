@@ -41,20 +41,25 @@ class FitClipToLength:
         self.hit_speed_limit = factor_is_limited(source_seconds, self.target_seconds)
         filters = atempo_chain(factor)
         wav_bytes = _stretched_wav(self.clip, filters)
-        fitted = read_wav_clip(wav_bytes)
-        return fitted
+        fitted_clip = read_wav_clip(wav_bytes)
+        return fitted_clip
 
 
 def _stretched_wav(clip, filters):
+    codec = PCM_CODECS.get(clip.sample_width)
+    if codec is None:
+        width = clip.sample_width
+        message = (
+            "Could not fit this spoken line: "
+            f"unsupported sample width {width} bytes."
+        )
+        raise SpeechFailed(message)
     source_bytes = encode_wav(
         frames=clip.frames,
         channel_count=clip.channel_count,
         sample_width=clip.sample_width,
         sample_rate=clip.sample_rate,
     )
-    codec = PCM_CODECS.get(clip.sample_width)
-    if codec is None:
-        raise SpeechFailed("Could not fit this spoken line.")
     graph = _filter_graph(filters)
     try:
         fitted_bytes = _run_atempo(

@@ -5,8 +5,18 @@ ATEMPO_MIN = 0.5
 ATEMPO_MAX = 2.0
 
 
+def raw_speed_ratio(source_seconds, target_seconds):
+    if target_seconds <= 0:
+        return None
+    ratio = source_seconds / target_seconds
+    return ratio
+
+
 def speed_factor(source_seconds, target_seconds):
-    factor = source_seconds / target_seconds
+    ratio = raw_speed_ratio(source_seconds, target_seconds)
+    if ratio is None:
+        return 1.0
+    factor = ratio
     if factor < SLOWEST_SPEED:
         factor = SLOWEST_SPEED
     if factor > FASTEST_SPEED:
@@ -15,8 +25,11 @@ def speed_factor(source_seconds, target_seconds):
 
 
 def factor_is_limited(source_seconds, target_seconds):
-    factor = source_seconds / target_seconds
-    limited = factor < SLOWEST_SPEED or factor > FASTEST_SPEED
+    ratio = raw_speed_ratio(source_seconds, target_seconds)
+    if ratio is None:
+        return False
+    factor = speed_factor(source_seconds, target_seconds)
+    limited = factor != ratio
     return limited
 
 

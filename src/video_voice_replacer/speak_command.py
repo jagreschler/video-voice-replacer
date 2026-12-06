@@ -85,8 +85,11 @@ def run_speak(parsed, build_speech_client, voice_catalog=None):
 def print_fit_summary(details):
     fitted_count = details["fitted_count"]
     limit_count = details["limit_count"]
+    line_word = "lines"
+    if fitted_count == 1:
+        line_word = "line"
     message = (
-        f"Fitted {fitted_count} lines to the original timing "
+        f"Fitted {fitted_count} {line_word} to the original timing "
         f"({limit_count} hit the speed limit)."
     )
     print(message)

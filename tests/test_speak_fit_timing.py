@@ -1,5 +1,6 @@
 from tests.audio_probe import peak, read_samples, slice_seconds
 from video_voice_replacer.cli import main
+from video_voice_replacer.speak_command import print_fit_summary
 from video_voice_replacer.events import EVENT_LINES_FITTED, EventBus
 from video_voice_replacer.fit_clip_to_length import FitClipToLength
 from video_voice_replacer.mock_speech_client import MockSpeechClient
@@ -43,6 +44,15 @@ def test_fitting_prints_the_summary(tmp_path, capsys):
     assert exit_code == 0
     assert "Fitted 2 lines to the original timing (2 hit the speed limit)." in captured.out
     assert "shifted by 0.2s" not in captured.out
+
+
+def test_one_fitted_line_uses_the_singular(capsys):
+    print_fit_summary({"fitted_count": 1, "limit_count": 0})
+
+    captured = capsys.readouterr()
+    assert captured.out == (
+        "Fitted 1 line to the original timing (0 hit the speed limit).\n"
+    )
 
 
 def test_a_blank_line_stays_silent_while_fitting(tmp_path):

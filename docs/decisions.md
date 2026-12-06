@@ -406,9 +406,9 @@ When the clamp is what actually gets applied, the clip may still be longer than 
 
 After the WAV is written, `SpeakTranscript` publishes `EVENT_LINES_FITTED` with `fitted_count` and `limit_count`. The CLI prints `Fitted 12 lines to the original timing (3 hit the speed limit).` One fitted line says `1 line`. Zero and every other count say `lines`. The command does not print. `fitted_count` is how many lines had their speed changed. `limit_count` is how many of those stopped at 0.8× or 1.35×. A line inside the 5% band counts as neither. The event is not published when `--no-fit-timing` is set, and it is not published when the cost question is cancelled.
 
-## 2026-12-06 — Use a voice cloned in the console
+## 2026-12-06 — Use a custom voice from the xAI account
 
-Jason cloned a voice in the xAI console and wanted `speak --voice` to accept that id. Built-in voices still come from `GET https://api.x.ai/v1/tts/voices`. Custom voices are not in that list. They are returned only by `GET https://api.x.ai/v1/custom-voices`, documented on the [custom voices](https://docs.grok.com/developers/model-capabilities/audio/custom-voices) page. The body is `{"voices": [{"voice_id", "name", ...}], "pagination_token"}`. `pagination_token` is null when there is no next page. A custom `voice_id` is sent to `POST /v1/tts` the same way as a built-in id.
+`speak --voice` accepts a custom voice from the xAI account, by id or name. Built-in voices still come from `GET https://api.x.ai/v1/tts/voices`. Custom voices are not in that list. They are returned only by `GET https://api.x.ai/v1/custom-voices`, documented on the [custom voices](https://docs.grok.com/developers/model-capabilities/audio/custom-voices) page. The body is `{"voices": [{"voice_id", "name", ...}], "pagination_token"}`. `pagination_token` is null when there is no next page. A custom `voice_id` is sent to `POST /v1/tts` the same way as a built-in id.
 
 ### No create command
 

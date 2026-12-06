@@ -21,14 +21,6 @@ def accept_speech_cost(*, voice_label, character_count, estimated_dollars):
     return True
 
 
-def print_speech_cost(*, voice_label, character_count, estimated_dollars):
-    print_cost_summary(
-        heading=f"Voice: {voice_label}",
-        character_count=character_count,
-        estimated_dollars=estimated_dollars,
-    )
-
-
 def confirm_sample_cost(*, voice_count, character_count, estimated_dollars):
     print_cost_summary(
         heading=sample_voice_heading(voice_count),

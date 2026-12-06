@@ -73,7 +73,7 @@ def test_a_blank_line_stays_silent_while_fitting(tmp_path):
         event_bus=event_bus,
         speech_client=speech_client,
         confirmer=_accept,
-        voice_id="eve",
+        voice_label="eve",
         fit_clip=FitClipToLength,
     )
 

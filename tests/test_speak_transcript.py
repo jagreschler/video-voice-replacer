@@ -31,7 +31,7 @@ def test_declining_makes_no_call_and_writes_no_file(tmp_path):
         event_bus=event_bus,
         speech_client=speech_client,
         confirmer=decline,
-        voice_id="eve",
+        voice_label="eve",
     )
 
     timeline = command.call()
@@ -71,7 +71,7 @@ def test_segments_land_at_their_start_times(tmp_path):
         event_bus=event_bus,
         speech_client=speech_client,
         confirmer=_accept,
-        voice_id="eve",
+        voice_label="eve",
     )
 
     command.call()
@@ -109,7 +109,7 @@ def test_speech_synthesized_fires_after_the_file_exists(tmp_path):
         event_bus=event_bus,
         speech_client=MockSpeechClient(),
         confirmer=_accept,
-        voice_id="eve",
+        voice_label="eve",
     )
 
     command.call()

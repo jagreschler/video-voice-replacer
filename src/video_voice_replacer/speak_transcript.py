@@ -2,7 +2,6 @@ from pathlib import Path
 
 from video_voice_replacer.errors import SpeechFailed
 from video_voice_replacer.events import EVENT_LINES_FITTED, EVENT_SPEECH_SYNTHESIZED
-from video_voice_replacer.resolve_voice import voice_label
 from video_voice_replacer.speech_cost import estimate_speech_cost
 from video_voice_replacer.transcript_file import read_transcript
 from video_voice_replacer.transcript_segment import (
@@ -23,8 +22,7 @@ class SpeakTranscript:
         event_bus,
         speech_client,
         confirmer,
-        voice_id,
-        resolve_voice=None,
+        voice_label,
         fit_clip=None,
     ):
         self.transcript_path = str(transcript_path)
@@ -32,8 +30,7 @@ class SpeakTranscript:
         self.event_bus = event_bus
         self.speech_client = speech_client
         self.confirmer = confirmer
-        self.voice_id = voice_id
-        self.resolve_voice = resolve_voice
+        self.voice_label = voice_label
         self.fit_clip = fit_clip
         self.fitted_count = 0
         self.limit_count = 0
@@ -42,14 +39,9 @@ class SpeakTranscript:
         segments = read_transcript(self.transcript_path)
         if every_segment_is_blank(segments):
             raise SpeechFailed(BLANK_TRANSCRIPT_MESSAGE)
-        resolved_id = self.voice_id
-        if self.resolve_voice is not None:
-            resolved_id = self.resolve_voice.call()
-            self.speech_client.voice_id = resolved_id
-        label = voice_label(typed=self.voice_id, resolved_id=resolved_id)
         cost = estimate_speech_cost(segments)
         confirmed = self.confirmer(
-            voice_id=label,
+            voice_id=self.voice_label,
             character_count=cost.character_count,
             estimated_dollars=cost.estimated_dollars,
         )

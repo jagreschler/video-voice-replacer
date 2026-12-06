@@ -344,7 +344,7 @@ Jason cleared the words of the first two transcript lines in `edit` to drop a vo
 
 ### A blank line is silence
 
-`segment_text_is_blank` is true when `strip()` leaves nothing. That covers an empty string and a line that is only spaces. `estimate_speech_cost` skips those segments, so they are not in the character count. A line that still has a word keeps every character, including a space next to the word. `SpeakTranscript` does not call `synthesize` for a blank segment. The timeline still has that segment. Its clip is a `silent_clip`: same sample rate and channels as the spoken audio, and zero frames. The slot from `start` to `end` stays zero, so a later line is still placed at its own `start`. If every segment is blank, including a transcript with no lines, `SpeakTranscript` raises `SpeechFailed` with `Every line is blank, so there is nothing to speak.` before the voice check and before the cost question. `run_speak` prints that line and exits 1. Nothing is sent to xAI.
+`segment_text_is_blank` is true when `strip()` leaves nothing. That covers an empty string and a line that is only spaces. `estimate_speech_cost` skips those segments, so they are not in the character count. A line that still has a word keeps every character, including a space next to the word. `SpeakTranscript` does not call `synthesize` for a blank segment. The timeline still has that segment. Its clip is a `silent_clip`: same sample rate and channels as the spoken audio, and zero frames. The slot from `start` to `end` stays zero, so a later line is still placed at its own `start`. If every segment is blank, including a transcript with no lines, `SpeakTranscript` raises `SpeechFailed` with `Every line is blank, so there is nothing to speak.` before the cost question. `run_speak` prints that line and exits 1. Nothing is sent to xAI.
 
 ### Check the voice before the cost question
 
@@ -420,7 +420,9 @@ Jason cloned a voice in the xAI console and wanted `speak --voice` to accept tha
 
 ### A custom voice is resolved before speech
 
-`ResolveVoice` replaced `RequireKnownVoice`. `call()` returns the voice id to send. `SpeakTranscript` calls it after the blank-line check and before the cost question, then sets that id on the speech client. `--mock-voice` does not build the command.
+`ResolveVoice` replaced `RequireKnownVoice`. `call()` returns the voice id to send. `run_speak` runs that command before it builds the speech client, and only when `--mock-voice` is off. `BuildSpeechClient` is constructed with the returned id, so `XaiSpeechClient` is created with the voice it will send. Nothing writes `voice_id` onto a client that already exists. `voice_label` lives in its own module. `SpeakTranscript` receives that string as `voice_label` and prints it on the cost line. It does not resolve voices and it does not know the catalog.
+
+Resolution runs before the transcript is read. An all-blank transcript with an unknown voice, or with two custom voices of the same name, prints that voice error and never reaches `Every line is blank, so there is nothing to speak.` A known voice on an all-blank transcript still prints the blank-line error, still skips the cost question, and still writes no WAV.
 
 An id is checked first, built-in list then custom list, with `casefold()`. A match returns the letters you typed, so `Eve` is still sent as `Eve` and the cost line stays `Voice: Eve`. Ids win over names: a custom voice named `eve` does not steal `--voice eve` from the built-in id.
 

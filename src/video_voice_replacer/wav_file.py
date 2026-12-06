@@ -21,6 +21,17 @@ class WavClip:
         self.frames = frames
 
 
+def silent_clip(template):
+    clip = WavClip(
+        channel_count=template.channel_count,
+        sample_width=template.sample_width,
+        sample_rate=template.sample_rate,
+        frame_count=0,
+        frames=b"",
+    )
+    return clip
+
+
 def read_wav_clip(wav_bytes):
     try:
         clip = _clip_from_bytes(wav_bytes)

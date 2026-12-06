@@ -1,8 +1,7 @@
 from tests.audio_probe import peak, read_samples, rising_crossings, slice_seconds
 from tests.media_probe import measure_duration
-from video_voice_replacer.mock_speech_client import MockSpeechClient
-from video_voice_replacer.cli import main
 from video_voice_replacer.events import EVENT_SPEECH_SYNTHESIZED, EventBus
+from video_voice_replacer.mock_speech_client import MockSpeechClient
 from video_voice_replacer.speak_transcript import SpeakTranscript
 from video_voice_replacer.speech_cost import estimate_speech_cost
 from video_voice_replacer.transcript_file import write_transcript
@@ -118,47 +117,6 @@ def test_speech_synthesized_fires_after_the_file_exists(tmp_path):
     assert len(received_events) == 1
     event_details = received_events[0]
     assert event_details["output_path"] == str(output_path)
-
-
-def test_a_long_clip_keeps_every_frame_and_warns(tmp_path, monkeypatch, capsys):
-    monkeypatch.setenv("XAI_API_KEY", "test-key")
-    transcript_path = tmp_path / "transcript.json"
-    output_path = tmp_path / "voice.wav"
-    segments = [
-        TranscriptSegment(start=5.1, end=5.5, text="first"),
-        TranscriptSegment(start=5.9, end=6.4, text="second"),
-    ]
-    write_transcript(transcript_path, segments)
-
-    class LongClipFactory:
-        def call(self):
-            return MockSpeechClient(duration_seconds=1.6)
-
-    exit_code = main(
-        ["speak", str(transcript_path), str(output_path), "--yes"],
-        build_speech_client=LongClipFactory(),
-    )
-
-    captured = capsys.readouterr()
-    duration = measure_duration(output_path)
-    samples, sample_rate = read_samples(output_path)
-    early = slice_seconds(samples, sample_rate, 5.2, 5.6)
-    still_first = slice_seconds(samples, sample_rate, 6.1, 6.5)
-    second = slice_seconds(samples, sample_rate, 6.9, 7.3)
-    before = slice_seconds(samples, sample_rate, 4.0, 5.0)
-    early_crossings = rising_crossings(early)
-    still_crossings = rising_crossings(still_first)
-    second_crossings = rising_crossings(second)
-    pitch_ratio = max(early_crossings, second_crossings) / min(early_crossings, second_crossings)
-    assert exit_code == 0
-    assert peak(before) == 0
-    assert peak(early) > 3000
-    assert peak(still_first) > 3000
-    assert peak(second) > 3000
-    assert abs(early_crossings - still_crossings) < early_crossings * 0.25
-    assert pitch_ratio > 1.2
-    assert duration >= 1.6 + 1.6
-    assert "Line at 0:05.1 ran long; later lines shifted by 0.8s." in captured.out
 
 
 def _accept(*, voice_id, character_count, estimated_dollars):

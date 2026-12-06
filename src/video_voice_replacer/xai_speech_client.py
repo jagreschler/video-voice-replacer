@@ -3,6 +3,7 @@ import urllib.error
 import urllib.request
 
 from video_voice_replacer.errors import SpeechFailed
+from video_voice_replacer.xai_error_reason import read_error_reason
 
 XAI_TTS_URL = "https://api.x.ai/v1/tts"
 XAI_TTS_VOICE_ID = "eve"
@@ -47,6 +48,7 @@ class XaiSpeechClient:
 def _http_failure_message(error):
     if error.code == 401 or error.code == 403:
         return "xAI rejected the API key."
-    if error.code == 404:
-        return "Unknown voice. Run video-voice-replacer voices to see the choices."
-    return f"xAI text-to-speech failed ({error.code})."
+    reason = read_error_reason(error)
+    if reason == "":
+        return f"xAI text-to-speech failed ({error.code})."
+    return f"xAI text-to-speech failed ({error.code}): {reason}"

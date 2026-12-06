@@ -1,9 +1,15 @@
 from pathlib import Path
 
+from video_voice_replacer.errors import SpeechFailed
 from video_voice_replacer.events import EVENT_SPEECH_SYNTHESIZED
 from video_voice_replacer.speech_cost import estimate_speech_cost
 from video_voice_replacer.transcript_file import read_transcript
-from video_voice_replacer.wav_file import read_wav_clip
+from video_voice_replacer.transcript_segment import (
+    BLANK_TRANSCRIPT_MESSAGE,
+    every_segment_is_blank,
+    segment_text_is_blank,
+)
+from video_voice_replacer.wav_file import read_wav_clip, silent_clip
 from video_voice_replacer.wav_timeline import build_wav_timeline
 
 
@@ -17,6 +23,7 @@ class SpeakTranscript:
         speech_client,
         confirmer,
         voice_id,
+        require_known_voice=None,
     ):
         self.transcript_path = str(transcript_path)
         self.output_path = str(output_path)
@@ -24,9 +31,14 @@ class SpeakTranscript:
         self.speech_client = speech_client
         self.confirmer = confirmer
         self.voice_id = voice_id
+        self.require_known_voice = require_known_voice
 
     def call(self):
         segments = read_transcript(self.transcript_path)
+        if every_segment_is_blank(segments):
+            raise SpeechFailed(BLANK_TRANSCRIPT_MESSAGE)
+        if self.require_known_voice is not None:
+            self.require_known_voice.call()
         cost = estimate_speech_cost(segments)
         confirmed = self.confirmer(
             voice_id=self.voice_id,
@@ -46,9 +58,26 @@ class SpeakTranscript:
         return timeline
 
     def _synthesize_in_order(self, segments):
-        clips = []
+        spoken = []
         for segment in segments:
+            if segment_text_is_blank(segment):
+                continue
             wav_bytes = self.speech_client.synthesize(segment.text)
             clip = read_wav_clip(wav_bytes)
-            clips.append(clip)
+            spoken.append(clip)
+        clips = _clips_with_silence(segments, spoken)
         return clips
+
+
+def _clips_with_silence(segments, spoken):
+    template = spoken[0]
+    clips = []
+    spoken_index = 0
+    for segment in segments:
+        if segment_text_is_blank(segment):
+            clip = silent_clip(template)
+        else:
+            clip = spoken[spoken_index]
+            spoken_index = spoken_index + 1
+        clips.append(clip)
+    return clips

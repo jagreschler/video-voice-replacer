@@ -66,23 +66,3 @@ def test_synthesize_sends_the_chosen_voice(monkeypatch):
 
     assert seen["payload"]["voice_id"] == "Eve"
     assert returned == wav_bytes
-
-
-def test_unknown_voice_names_the_voices_command(monkeypatch):
-    def reject(request, timeout=None):
-        raise urllib.error.HTTPError(
-            request.full_url,
-            404,
-            "Not Found",
-            None,
-            None,
-        )
-
-    monkeypatch.setattr(
-        "video_voice_replacer.xai_speech_client.urllib.request.urlopen",
-        reject,
-    )
-    client = XaiSpeechClient(api_key="test-key", voice_id="nope")
-
-    with pytest.raises(SpeechFailed, match="video-voice-replacer voices"):
-        client.synthesize("hello")

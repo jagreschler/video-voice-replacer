@@ -1,7 +1,7 @@
 import json
-import urllib.error
 import urllib.request
 
+from tests.speak_fakes import voice_catalog
 from tests.speech_response_body import SpeechResponseBody
 from tests.write_hello import write_hello
 from video_voice_replacer.cli import main
@@ -32,7 +32,8 @@ def test_speak_sends_the_chosen_voice(tmp_path, monkeypatch, capsys):
             "--yes",
             "--voice",
             "Eve",
-        ]
+        ],
+        voice_catalog=voice_catalog("eve"),
     )
 
     captured = capsys.readouterr()
@@ -59,50 +60,14 @@ def test_speak_defaults_to_eve(tmp_path, monkeypatch, capsys):
     )
 
     exit_code = main(
-        ["speak", str(transcript_path), str(output_path), "--yes"]
+        ["speak", str(transcript_path), str(output_path), "--yes"],
+        voice_catalog=voice_catalog("eve"),
     )
 
     captured = capsys.readouterr()
     assert exit_code == 0
     assert seen["payload"]["voice_id"] == "eve"
     assert "Voice: eve" in captured.out
-
-
-def test_speak_unknown_voice_tells_the_user_to_list_voices(
-    tmp_path, monkeypatch, capsys
-):
-    monkeypatch.setenv("XAI_API_KEY", "test-key")
-    transcript_path, output_path = write_hello(tmp_path)
-
-    def reject(request, timeout=None):
-        raise urllib.error.HTTPError(
-            request.full_url,
-            404,
-            "Not Found",
-            None,
-            None,
-        )
-
-    monkeypatch.setattr(
-        "video_voice_replacer.xai_speech_client.urllib.request.urlopen",
-        reject,
-    )
-
-    exit_code = main(
-        [
-            "speak",
-            str(transcript_path),
-            str(output_path),
-            "--yes",
-            "--voice",
-            "nope",
-        ]
-    )
-
-    captured = capsys.readouterr()
-    assert exit_code == 1
-    assert "video-voice-replacer voices" in captured.err
-    assert not output_path.exists()
 
 
 def test_mock_voice_ignores_the_chosen_voice(tmp_path, monkeypatch, capsys):

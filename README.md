@@ -138,7 +138,9 @@ Use the voice id from the file name. `eve.wav` is `--voice eve`.
 
 ## Speak transcript
 
-xAI charges for this step. The price is **$15 per 1,000,000 characters**. The command counts every character in the transcript, prints that count and the estimated cost in dollars, and asks `Continue? [y/N]` before it sends anything. Type `y` or `yes` to go ahead. Any other answer cancels: nothing is sent, no WAV is written, and the command exits 0.
+xAI charges for this step. The price is **$15 per 1,000,000 characters**. The command counts every character in lines that still have words, prints that count and the estimated cost in dollars, and asks `Continue? [y/N]` before it sends anything. Type `y` or `yes` to go ahead. Any other answer cancels: nothing is sent, no WAV is written, and the command exits 0.
+
+A line you cleared in `edit` (blank, or only spaces) is not counted and is not sent. That stretch of `new-voice.wav` stays silent, so the next line still starts at its own time. If every line is blank, the command prints `Every line is blank, so there is nothing to speak.` and exits 1. It does not ask the cost question and it does not call xAI.
 
 Set your key in the environment. The CLI reads it and passes it to the xAI client. Do not commit the key.
 
@@ -162,9 +164,11 @@ Continue? [y/N]
 video-voice-replacer speak transcript.json new-voice.wav --voice ara
 ```
 
-xAI treats voice ids as the same regardless of capital letters, so `ara`, `Ara`, and `ARA` are one voice. The command sends the id you typed. If xAI says that voice does not exist, the command prints a short error that tells you to run `video-voice-replacer voices`, and it exits 1. No WAV is written.
+xAI treats voice ids as the same regardless of capital letters, so `ara`, `Ara`, and `ARA` are one voice. The command sends the id you typed. Before the cost question, a real run checks that id against the list from `voices`. If it is not there, the command prints `Unknown voice: <id>. Run video-voice-replacer voices to see the choices.` and exits 1. It does not ask about cost, and no WAV is written. If the list cannot be loaded, speak continues and asks the cost question as usual. `--mock-voice` does not check the list.
 
-`new-voice.wav` places each line at the `start` time from the transcript. The gaps between lines are silence. The file lasts at least until the last segment's `end`. If a line's audio runs past the next line's start, the later line moves forward so no words are cut off, and the command prints a short warning.
+If xAI rejects the speech request, the message includes the short reason xAI sent, for example `xAI text-to-speech failed (400): text must not be empty`. A rejected API key still says `xAI rejected the API key.`
+
+`new-voice.wav` places each line at the `start` time from the transcript. The gaps between lines are silence. The file lasts at least until the last segment's `end`. If a line's audio runs past the next line's start, the later line moves forward so no words are cut off, and the command prints a short warning. A shift that would print as `0.0s` is left out.
 
 `--mock-voice` is a free dry run. It does not read `XAI_API_KEY`, does not ask the cost question, and does not call xAI. It also ignores `--voice`. It prints `Free dry run. No speech is sent to xAI.` and writes a stand-in WAV so you can see the timing.
 

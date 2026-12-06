@@ -337,3 +337,27 @@ Bytes that are not a WAV, including a file that ends early, become `SpeechFailed
 ## 2026-12-05 — Homebrew Python and Tkinter
 
 Homebrew's `python@3.12` is built without Tkinter. `video-voice-replacer edit` then stops with `ModuleNotFoundError: No module named 'tkinter'`. The README tells macOS readers to run `brew install python-tk@3.12`. That formula matches Python 3.12, which is what `pyproject.toml` requires (`requires-python = ">=3.12"`) and what the README asks for. It is still the standard library. It is not a dependency line in the project.
+
+## 2026-12-06 — Blank lines, unknown voices, and quiet shifts
+
+Jason cleared the words of the first two transcript lines in `edit` to drop a voice he did not want. `speak` still sent those empty strings to xAI. xAI answered `400`, the command printed `xAI text-to-speech failed (400).`, and no WAV was written. The empty lines also counted toward the character cost.
+
+### A blank line is silence
+
+`segment_text_is_blank` is true when `strip()` leaves nothing. That covers an empty string and a line that is only spaces. `estimate_speech_cost` skips those segments, so they are not in the character count. A line that still has a word keeps every character, including a space next to the word. `SpeakTranscript` does not call `synthesize` for a blank segment. The timeline still has that segment. Its clip is a `silent_clip`: same sample rate and channels as the spoken audio, and zero frames. The slot from `start` to `end` stays zero, so a later line is still placed at its own `start`. If every segment is blank, including a transcript with no lines, `SpeakTranscript` raises `SpeechFailed` with `Every line is blank, so there is nothing to speak.` before the voice check and before the cost question. `run_speak` prints that line and exits 1. Nothing is sent to xAI.
+
+### Check the voice before the cost question
+
+`RequireKnownVoice` takes a catalog and a voice id. `call()` asks the catalog for the list. It compares ids with `casefold()`, because xAI treats `liora` and `Liora` as one voice. The id you typed is still what is sent and what the cost line shows. If the id is not in the list, it raises `SpeechFailed` with `Unknown voice: <id>. Run video-voice-replacer voices to see the choices.` This runs only when `--mock-voice` is off. `run_speak` builds that command and passes it into `SpeakTranscript` as `require_known_voice`. `SpeakTranscript` does not import the catalog and does not open a socket. It calls `require_known_voice.call()` after the blank-line check and before the confirmer. The transcript is read once, inside `SpeakTranscript.call()`. `run_speak` does not read it. `TranscriptUnreadable` is still caught around that `call()`, the same way it was before the blank-line check existed. The catalog is passed into `main` the same way the speech factory is, so tests pass a `FixedVoiceCatalog` and never open a socket. When no catalog is passed, `run_speak` builds an `XaiVoiceCatalog` after the key check. If `list_voices` raises `SpeechFailed`, `RequireKnownVoice` returns without raising. The cost question still happens. A failure to load the list must not stop a voice that xAI would have accepted. An all-blank transcript raises before `require_known_voice.call()`, so listing voices is not attempted.
+
+### Say what xAI said
+
+Unknown voice ids are caught by `RequireKnownVoice` before any speech request. `XaiSpeechClient` does not guess that a 400 or a 404 is an unknown voice from words in the body. A word like `invalid` next to `voice` can be a different problem. The client reports the status and, when the body has one, xAI's short reason: `xAI text-to-speech failed (400): <reason>`. An empty or unreadable body stays `xAI text-to-speech failed (400).` A 401 or 403 is still `xAI rejected the API key.`
+
+`read_error_reason` in `xai_error_reason.py` is the only function that reads that body. It looks for a JSON `error` string, or `error.message` when `error` is an object, then a JSON `message` string, then the plain text. Whitespace is collapsed to one line and the line is cut at 200 characters. `XaiVoiceCatalog` uses the same function, so a failed voice list reads `Could not list xAI voices (500): <reason>` with the same reason rules. A rejected key on that request is still `xAI rejected the API key.`
+
+### Do not warn about a tenth of a second
+
+The argument parser lives in `cli_parser.py` as `build_parser`. `cli.py` keeps `main`, `console_main`, and the dispatch table. Speak tests are split by behavior: blank lines, the cost question, shift warnings, and the voice check each have their own file. Fakes shared by those files live in `tests/speak_fakes.py`. xAI speech HTTP error reports live in `tests/test_xai_speech_errors.py`.
+
+The shift warning prints the overrun to one decimal place, such as `0.8s`. A shift under about 0.05 seconds rounds to `0.0s`. That line is noise: the audio did move, but the warning says it did not. `shift_is_visible` is false when `f"{seconds:.1f}"` is `0.0`. `run_speak` prints a warning only when that is true. A 1.2 second overrun still prints. The timeline still places the later line after the clip that ran long. Only the message is skipped.

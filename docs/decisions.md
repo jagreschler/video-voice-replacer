@@ -337,3 +337,23 @@ Bytes that are not a WAV, including a file that ends early, become `SpeechFailed
 ## 2026-12-05 — Homebrew Python and Tkinter
 
 Homebrew's `python@3.12` is built without Tkinter. `video-voice-replacer edit` then stops with `ModuleNotFoundError: No module named 'tkinter'`. The README tells macOS readers to run `brew install python-tk@3.12`. That formula matches Python 3.12, which is what `pyproject.toml` requires (`requires-python = ">=3.12"`) and what the README asks for. It is still the standard library. It is not a dependency line in the project.
+
+## 2026-12-06 — Blank lines, unknown voices, and quiet shifts
+
+Jason cleared the words of the first two transcript lines in `edit` to drop a voice he did not want. `speak` still sent those empty strings to xAI. xAI answered `400`, the command printed `xAI text-to-speech failed (400).`, and no WAV was written. The empty lines also counted toward the character cost.
+
+### A blank line is silence
+
+`segment_text_is_blank` is true when `strip()` leaves nothing. That covers an empty string and a line that is only spaces. `estimate_speech_cost` skips those segments, so they are not in the character count. A line that still has a word keeps every character, including a space next to the word. `SpeakTranscript` does not call `synthesize` for a blank segment. The timeline still has that segment. Its clip is a `silent_clip`: same sample rate and channels as the spoken audio, and zero frames. The slot from `start` to `end` stays zero, so a later line is still placed at its own `start`. If every segment is blank, including a transcript with no lines, `SpeakTranscript` raises `SpeechFailed` with `Every line is blank, so there is nothing to speak.` before the confirmer runs. `run_speak` reads the transcript and prints that same line before it lists voices or builds the cost question, then exits 1. Nothing is sent to xAI.
+
+### Check the voice before the cost question
+
+`RequireKnownVoice` takes a catalog and a voice id. `call()` asks the catalog for the list. It compares ids with `casefold()`, because xAI treats `liora` and `Liora` as one voice. The id you typed is still what is sent and what the cost line shows. If the id is not in the list, it raises `SpeechFailed` with `Unknown voice: <id>. Run video-voice-replacer voices to see the choices.` `run_speak` prints that and exits 1 before the confirmer. No WAV is written. This runs only when `--mock-voice` is off. `SpeakTranscript` still does not know how to list voices. The catalog is passed into `main` the same way the speech factory is, so tests pass a `FixedVoiceCatalog` and never open a socket. When no catalog is passed, `run_speak` builds an `XaiVoiceCatalog` after the key check. If `list_voices` raises `SpeechFailed`, `RequireKnownVoice` returns without raising. The cost question still happens. A failure to load the list must not block a voice that xAI would have accepted.
+
+### Say what xAI said
+
+A 404 by itself is not an unknown voice. xAI can use 400 or 404 for that, and 404 can mean something else. `XaiSpeechClient` reads the response body. A JSON object uses a string `error`, a string `message`, or `error.message` when `error` is an object. Otherwise the body is plain text. The text is one line, cut at 200 characters. A 400 or 404 whose text talks about a voice and says it is unknown, missing, or invalid becomes `Unknown voice. Run video-voice-replacer voices to see the choices.` Any other status with a readable body becomes `xAI text-to-speech failed (400): <reason>`. An empty or unreadable body keeps `xAI text-to-speech failed (400).` A 401 or 403 is still `xAI rejected the API key.` The command does not invent a reason the body did not give.
+
+### Do not warn about a tenth of a second
+
+The shift warning prints the overrun to one decimal place, such as `0.8s`. A shift under about 0.05 seconds rounds to `0.0s`. That line is noise: the audio did move, but the warning says it did not. `shift_is_visible` is false when `f"{seconds:.1f}"` is `0.0`. `run_speak` prints a warning only when that is true. A 1.2 second overrun still prints. The timeline still places the later line after the clip that ran long. Only the message is skipped.

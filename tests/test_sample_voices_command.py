@@ -1,3 +1,4 @@
+import io
 import json
 import urllib.error
 
@@ -108,12 +109,13 @@ def test_a_failed_voice_is_reported_and_the_others_are_written(
         payload = json.loads(request.data.decode("utf-8"))
         posts.append(payload["voice_id"])
         if payload["voice_id"] == "ara":
+            body = io.BytesIO(b'{"error": "unknown voice"}')
             raise urllib.error.HTTPError(
                 request.full_url,
                 404,
                 "Not Found",
                 None,
-                None,
+                body,
             )
         wav_bytes = MockSpeechClient(duration_seconds=0.01).synthesize("Hi")
         return SpeechResponseBody(wav_bytes)

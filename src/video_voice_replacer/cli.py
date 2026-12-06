@@ -13,11 +13,11 @@ from video_voice_replacer.transcribe_command import run_transcribe
 from video_voice_replacer.xai_speech_client import XAI_TTS_VOICE_ID
 
 
-def main(arguments=None, *, build_speech_client=None):
+def main(arguments=None, *, build_speech_client=None, voice_catalog=None):
     parser = _build_parser()
     parsed = parser.parse_args(arguments)
     if parsed.command_name == "speak":
-        return run_speak(parsed, build_speech_client)
+        return run_speak(parsed, build_speech_client, voice_catalog)
     runner = COMMAND_RUNNERS[parsed.command_name]
     return runner(parsed)
 

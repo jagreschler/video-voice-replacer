@@ -76,6 +76,12 @@ def format_line_shift(shift):
     return message
 
 
+def shift_is_visible(shift):
+    amount = f"{shift.seconds:.1f}"
+    visible = amount != "0.0"
+    return visible
+
+
 def _require_same_format(clip, first_clip):
     same_channels = clip.channel_count == first_clip.channel_count
     same_width = clip.sample_width == first_clip.sample_width

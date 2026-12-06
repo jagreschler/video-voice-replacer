@@ -2,11 +2,9 @@ from pathlib import Path
 
 from video_voice_replacer.audio_format_probe import AudioFormatProbe
 from video_voice_replacer.build_replace_audio_command import BuildReplaceAudioCommand
-from video_voice_replacer.require_original_voice import RequireOriginalVoice
 from video_voice_replacer.errors import (
     AudioReplaceFailed,
     AudioUnreadable,
-    OutputMatchesInput,
     VideoUnreadable,
 )
 from video_voice_replacer.events import EVENT_VIDEO_AUDIO_REPLACED
@@ -15,6 +13,8 @@ from video_voice_replacer.ffmpeg_runner import (
     remove_partial_output,
     run_command,
 )
+from video_voice_replacer.require_distinct_output import RequireDistinctOutput
+from video_voice_replacer.require_original_voice import RequireOriginalVoice
 
 
 class ReplaceVideoAudio:
@@ -49,34 +49,14 @@ class ReplaceVideoAudio:
         self._publish_replaced()
 
     def _require_output_differs_from_inputs(self):
-        video_message = (
-            "The output path is the same as the input video: "
-            f"{self.video_path}"
+        command = RequireDistinctOutput(
+            output_path=self.output_path,
+            video_path=self.video_path,
+            audio_path=self.audio_path,
+            background_path=self.background_path,
+            original_path=self.original_path,
         )
-        self._require_output_is_not_same_file_as(self.video_path, video_message)
-        voice_message = (
-            "The output path is the same as the new voice audio: "
-            f"{self.audio_path}"
-        )
-        self._require_output_is_not_same_file_as(self.audio_path, voice_message)
-        if self.background_path is not None:
-            background_message = (
-                "The output path is the same as the background audio: "
-                f"{self.background_path}"
-            )
-            self._require_output_is_not_same_file_as(
-                self.background_path,
-                background_message,
-            )
-
-    def _require_output_is_not_same_file_as(self, input_path, message):
-        input_file = Path(input_path)
-        output_file = Path(self.output_path)
-        same_path = input_file.resolve() == output_file.resolve()
-        both_exist = input_file.exists() and output_file.exists()
-        same_file = both_exist and input_file.samefile(output_file)
-        if same_path or same_file:
-            raise OutputMatchesInput(message)
+        command.call()
 
     def _require_video_file(self):
         video_file = Path(self.video_path)
@@ -103,10 +83,7 @@ class ReplaceVideoAudio:
             )
 
     def _require_original_file(self):
-        require_original = RequireOriginalVoice(
-            original_path=self.original_path,
-            output_path=self.output_path,
-        )
+        require_original = RequireOriginalVoice(original_path=self.original_path)
         require_original.call()
 
     def _write_replaced_video(self):

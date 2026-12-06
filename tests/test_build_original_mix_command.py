@@ -68,6 +68,9 @@ def test_call_mixes_the_original_voice_at_half_volume():
     assert ORIGINAL_VOICE_VOLUME == 0.5
     assert "voice.wav" in arguments
     assert "amix" in filter_graph
+    assert "duration=first" in filter_graph
+    assert "duration=longest" not in filter_graph
+    assert "[1:a][original]amix" in filter_graph
     assert f"volume={ORIGINAL_VOICE_VOLUME}" in filter_graph
     assert "[2:a]volume=" in filter_graph
     assert "[1:a]volume=" not in filter_graph
@@ -93,6 +96,8 @@ def test_call_mixes_the_original_with_the_background():
     assert "amix" in filter_graph
     assert "inputs=3" in filter_graph
     assert "duration=first" in filter_graph
+    assert "duration=longest" not in filter_graph
+    assert "[2:a][voice][original]amix" in filter_graph
     assert "normalize=0" in filter_graph
     assert f"volume={ORIGINAL_VOICE_VOLUME}" in filter_graph
     assert "[3:a]volume=" in filter_graph

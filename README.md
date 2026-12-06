@@ -117,7 +117,7 @@ ffmpeg -i voice.wav -ss 0 -t 90 clone-sample.wav
 
 3. In the xAI console, create a custom voice and upload the clip (free, up to 30 voices, US only except Illinois). Then use the card's three-dot menu, Copy Voice ID.
 4. Run `video-voice-replacer voices` to see it.
-5. Run `video-voice-replacer speak transcript.json new-voice.wav --voice <your-id>`.
+5. Run `video-voice-replacer speak transcript.json new-voice.wav --voice <your-id>` or `video-voice-replacer speak transcript.json new-voice.wav --voice "<voice name>"`.
 
 Only clone a voice you have permission to use.
 
@@ -186,7 +186,7 @@ Continue? [y/N]
 video-voice-replacer speak transcript.json new-voice.wav --voice ara
 ```
 
-xAI treats voice ids as the same regardless of capital letters, so `ara`, `Ara`, and `ARA` are one voice. The command sends the id you typed. Before the cost question, a real run checks that id against the built-in voices and your custom voices. A custom voice id is accepted the same way. If it is not there, the command prints `Unknown voice: <id>. Run video-voice-replacer voices to see the choices.` and exits 1. It does not ask about cost, and no WAV is written. If a list cannot be loaded, speak continues and asks the cost question as usual. `--mock-voice` does not check the list.
+xAI treats voice ids as the same regardless of capital letters, so `ara`, `Ara`, and `ARA` are one voice. You can also pass a custom voice's name, such as `--voice "Jason Narrator"`. Before the cost question, a real run resolves that value. An id match wins, including a custom voice id, and the cost line stays `Voice: <what you typed>`. If it is not an id, and exactly one custom voice has that name (capital letters and outer spaces do not matter), speak sends that voice's id. The cost line then shows the name and the id, for example `Voice: Jason Narrator (nlbqfwie)`. If two custom voices share the name, the command prints `More than one custom voice is named Jason Narrator: abc123xy, nlbqfwie. Use the id instead.` and exits 1. It does not ask about cost, and no WAV is written. Anything else still prints `Unknown voice: <id>. Run video-voice-replacer voices to see the choices.` and exits 1. If a list cannot be loaded, speak continues with the value you typed and asks the cost question as usual. `--mock-voice` does not check the list.
 
 If xAI rejects the speech request, the message includes the short reason xAI sent, for example `xAI text-to-speech failed (400): text must not be empty`. A rejected API key still says `xAI rejected the API key.`
 

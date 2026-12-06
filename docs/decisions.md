@@ -418,9 +418,15 @@ Jason cloned a voice in the xAI console and wanted `speak --voice` to accept tha
 
 `XaiVoiceCatalog.list_voices` still reads only the built-in list. `sample-voices` uses that method, so it still speaks the built-in voices and does not spend money on a custom voice. `list_custom_voices` reads the custom list. It follows `pagination_token` until the token is missing, null, or empty, and it stops if a token comes back again. The usual team has at most 30 voices and the default page holds 100, so one response is the normal case. A voice on a later page is still accepted. The request uses the same Bearer key and the same `SpeechFailed` messages as the built-in list. Tests pass a fake `urlopen`. They do not call xAI.
 
-### A custom id is a known voice
+### A custom voice is resolved before speech
 
-`RequireKnownVoice` checks the built-in list first. A match returns without asking for custom voices. It then checks the custom list. Comparison still uses `casefold()`, and the id you typed is still what is sent. When both lists load and the id is in neither, the error is still `Unknown voice: <id>. Run video-voice-replacer voices to see the choices.` If either list raises `SpeechFailed`, the check returns and speak still asks the cost question. A failed custom list cannot tell a cloned voice from a typo, and a failed list must not stop a voice xAI would have accepted. That is the same rule as a failed built-in list.
+`ResolveVoice` replaced `RequireKnownVoice`. `call()` returns the voice id to send. `SpeakTranscript` calls it after the blank-line check and before the cost question, then sets that id on the speech client. `--mock-voice` does not build the command.
+
+An id is checked first, built-in list then custom list, with `casefold()`. A match returns the letters you typed, so `Eve` is still sent as `Eve` and the cost line stays `Voice: Eve`. Ids win over names: a custom voice named `eve` does not steal `--voice eve` from the built-in id.
+
+If the text is not an id, custom voice names are compared with `casefold()` after `strip()`. One match returns that voice's id. The cost line is `Voice: <typed name> (<id>)`, for example `Voice: Jason Narrator (nlbqfwie)`. Two or more matches raise `SpeechFailed` with `More than one custom voice is named <name>: <id>, <id>. Use the id instead.` The ids stay in catalog order. Speak prints that line, exits 1, and writes no WAV. A built-in voice's display name is not a match unless it is also an id. No match is still `Unknown voice: <id>. Run video-voice-replacer voices to see the choices.`
+
+If either list raises `SpeechFailed`, `call()` returns the typed value and speak still asks the cost question. A failed list must not stop a voice xAI would have accepted.
 
 ### The voices command shows them apart
 

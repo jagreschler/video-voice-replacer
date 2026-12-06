@@ -15,3 +15,16 @@ def voice_catalog(*voice_ids):
         voices.append(voice)
     catalog = FixedVoiceCatalog(voices=voices)
     return catalog
+
+
+def named_catalog(builtin, custom):
+    voices = []
+    for voice_id, name in builtin:
+        voice = ListedVoice(voice_id=voice_id, name=name)
+        voices.append(voice)
+    custom_voices = []
+    for voice_id, name in custom:
+        voice = ListedVoice(voice_id=voice_id, name=name)
+        custom_voices.append(voice)
+    catalog = FixedVoiceCatalog(voices=voices, custom_voices=custom_voices)
+    return catalog

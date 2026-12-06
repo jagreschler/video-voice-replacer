@@ -7,7 +7,7 @@ from video_voice_replacer.errors import SpeechFailed
 from video_voice_replacer.fixed_voice_catalog import FixedVoiceCatalog
 from video_voice_replacer.listed_voice import ListedVoice
 from video_voice_replacer.mock_speech_client import MockSpeechClient
-from video_voice_replacer.require_known_voice import RequireKnownVoice
+from video_voice_replacer.resolve_voice import ResolveVoice
 from video_voice_replacer.xai_voice_catalog import XaiVoiceCatalog
 
 
@@ -20,9 +20,11 @@ def test_check_accepts_a_custom_voice_id(monkeypatch):
         ],
     )
     catalog = XaiVoiceCatalog(api_key="test-key")
-    command = RequireKnownVoice(catalog=catalog, voice_id="nlbqfwie")
+    command = ResolveVoice(catalog=catalog, voice_id="nlbqfwie")
 
-    command.call()
+    resolved = command.call()
+
+    assert resolved == "nlbqfwie"
 
 
 def test_check_accepts_a_custom_voice_id_in_any_case(monkeypatch):
@@ -34,9 +36,11 @@ def test_check_accepts_a_custom_voice_id_in_any_case(monkeypatch):
         ],
     )
     catalog = XaiVoiceCatalog(api_key="test-key")
-    command = RequireKnownVoice(catalog=catalog, voice_id="NLBQFWIE")
+    command = ResolveVoice(catalog=catalog, voice_id="NLBQFWIE")
 
-    command.call()
+    resolved = command.call()
+
+    assert resolved == "NLBQFWIE"
 
 
 def test_unknown_voice_id_still_fails(monkeypatch):
@@ -48,7 +52,7 @@ def test_unknown_voice_id_still_fails(monkeypatch):
         ],
     )
     catalog = XaiVoiceCatalog(api_key="test-key")
-    command = RequireKnownVoice(catalog=catalog, voice_id="nope")
+    command = ResolveVoice(catalog=catalog, voice_id="nope")
 
     with pytest.raises(SpeechFailed) as caught:
         command.call()
@@ -61,9 +65,11 @@ def test_unknown_voice_id_still_fails(monkeypatch):
 
 def test_a_failed_custom_list_does_not_reject_the_voice():
     catalog = _BuiltinOnlyCatalog()
-    command = RequireKnownVoice(catalog=catalog, voice_id="nlbqfwie")
+    command = ResolveVoice(catalog=catalog, voice_id="nlbqfwie")
 
-    command.call()
+    resolved = command.call()
+
+    assert resolved == "nlbqfwie"
 
 
 def test_speak_accepts_a_custom_voice_id(tmp_path, monkeypatch, capsys):

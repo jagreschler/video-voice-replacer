@@ -22,6 +22,7 @@ class XaiVoiceCatalog:
 
     def list_custom_voices(self):
         voices = []
+        seen_ids = set()
         token = None
         seen_tokens = set()
         while True:
@@ -32,6 +33,9 @@ class XaiVoiceCatalog:
             payload = _read_payload(self.api_key, url)
             page = _voices_from_payload(payload)
             for voice in page:
+                if voice.voice_id in seen_ids:
+                    continue
+                seen_ids.add(voice.voice_id)
                 voices.append(voice)
             token = _next_page_token(payload)
             if token is None:

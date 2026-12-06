@@ -52,6 +52,7 @@ def install_catalog_api(
     custom_voices=None,
     custom_pages=None,
     custom_error=None,
+    repeat_token=None,
 ):
     pages = custom_pages
     if pages is None:
@@ -72,9 +73,13 @@ def install_catalog_api(
         if path == CUSTOM_VOICES_URL:
             if custom_error is not None:
                 raise custom_error(request)
+            if repeat_token is not None and len(seen["calls"]) > 2:
+                raise AssertionError("pagination did not stop")
             page = pages[0]
             token = None
-            if "pagination_token=page-2" in request.full_url:
+            if repeat_token is not None:
+                token = repeat_token
+            elif "pagination_token=page-2" in request.full_url:
                 page = pages[1]
             elif len(pages) > 1:
                 token = "page-2"

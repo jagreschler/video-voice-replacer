@@ -73,6 +73,28 @@ def test_catalog_reads_every_custom_voice_page(monkeypatch):
     assert "pagination_token=page-2" in urls[1]
 
 
+def test_a_repeated_page_token_returns_each_voice_once(monkeypatch):
+    seen = install_catalog_api(
+        monkeypatch,
+        voices=[],
+        custom_voices=[
+            {"voice_id": "nlbqfwie", "name": "Friendly Narrator"},
+            {"voice_id": "abc123xy", "name": "Second"},
+        ],
+        repeat_token="again",
+    )
+    catalog = XaiVoiceCatalog(api_key="test-key")
+
+    listed = catalog.list_custom_voices()
+
+    ids = []
+    for voice in listed:
+        ids.append(voice.voice_id)
+    assert ids == ["nlbqfwie", "abc123xy"]
+    assert len(seen["calls"]) == 2
+    assert "pagination_token=again" in seen["calls"][1]["url"]
+
+
 def test_builtin_list_does_not_request_custom_voices(monkeypatch):
     seen = install_catalog_api(
         monkeypatch,

@@ -12,10 +12,10 @@ video-voice-replacer separate-voice input.wav --voice voice.wav --background bac
 video-voice-replacer transcribe voice.wav transcript.json
 video-voice-replacer edit transcript.json
 video-voice-replacer speak transcript.json new-voice.wav
-video-voice-replacer replace-audio input.mp4 new-voice.wav -o output.mp4 --background background.wav
+video-voice-replacer replace-audio input.mp4 new-voice.wav -o output.mp4 --background background.wav --with-original voice.wav
 ```
 
-`transcribe` can read `voice.wav` (speech only) or the original `input.wav`. `speak` writes a new voice. `replace-audio --background` mixes that new voice with `background.wav` and puts the mix in a copy of the video. The picture stays as it was.
+`transcribe` can read `voice.wav` (speech only) or the original `input.wav`. `speak` writes a new voice. `replace-audio --background` mixes that new voice with `background.wav` and puts the mix in a copy of the video. `--with-original` is optional. It also mixes in `voice.wav` from `separate-voice`, quieter than the new voice, so you can hear whether the new voice stays in sync. Leave the flag off for the finished video. The picture stays as it was.
 
 ## Install
 
@@ -198,7 +198,15 @@ Without `--background`, the command replaces the whole sound track with the new 
 video-voice-replacer replace-audio input.mp4 new-voice.wav -o output.mp4
 ```
 
-If `-o` points at the input video, the new voice file, or the background file, the command prints an error and exits with status 1, and that file is left unchanged. A missing file or an FFmpeg failure does the same: a short error on the screen and status 1. Nothing is left half-written.
+`--with-original` mixes the original voice into that same output so both voices play at once:
+
+```bash
+video-voice-replacer replace-audio input.mp4 new-voice.wav -o output.mp4 --background background.wav --with-original voice.wav
+```
+
+`voice.wav` is the voice file from `separate-voice`. It is mixed at half the volume of the new voice, so you can still tell the two apart. The command prints `Original voice mixed in for checking sync.` Without the flag, the sound is unchanged. If that file is missing or cannot be opened, the command prints one error line and exits with status 1 before FFmpeg runs.
+
+If `-o` points at the input video, the new voice file, the background file, or the original voice file, the command prints an error and exits with status 1, and that file is left unchanged. A missing file or an FFmpeg failure does the same: a short error on the screen and status 1. Nothing is left half-written.
 
 ## Tests
 

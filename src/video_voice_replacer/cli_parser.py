@@ -119,4 +119,9 @@ def build_parser():
         dest="background_path",
         help="Mix this background WAV under the new voice.",
     )
+    replace_parser.add_argument(
+        "--with-original",
+        dest="original_path",
+        help="Also mix in the original voice, quietly, to check sync.",
+    )
     return parser

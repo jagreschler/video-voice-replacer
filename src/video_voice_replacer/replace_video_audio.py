@@ -2,6 +2,7 @@ from pathlib import Path
 
 from video_voice_replacer.audio_format_probe import AudioFormatProbe
 from video_voice_replacer.build_replace_audio_command import BuildReplaceAudioCommand
+from video_voice_replacer.require_original_voice import RequireOriginalVoice
 from video_voice_replacer.errors import (
     AudioReplaceFailed,
     AudioUnreadable,
@@ -25,6 +26,7 @@ class ReplaceVideoAudio:
         output_path,
         event_bus,
         background_path=None,
+        original_path=None,
     ):
         self.video_path = str(video_path)
         self.audio_path = str(audio_path)
@@ -33,12 +35,16 @@ class ReplaceVideoAudio:
         self.background_path = None
         if background_path is not None:
             self.background_path = str(background_path)
+        self.original_path = None
+        if original_path is not None:
+            self.original_path = str(original_path)
 
     def call(self):
         self._require_output_differs_from_inputs()
         self._require_video_file()
         self._require_audio_file()
         self._require_background_file()
+        self._require_original_file()
         self._write_replaced_video()
         self._publish_replaced()
 
@@ -53,13 +59,15 @@ class ReplaceVideoAudio:
             f"{self.audio_path}"
         )
         self._require_output_is_not_same_file_as(self.audio_path, voice_message)
-        if self.background_path is None:
-            return
-        background_message = (
-            "The output path is the same as the background audio: "
-            f"{self.background_path}"
-        )
-        self._require_output_is_not_same_file_as(self.background_path, background_message)
+        if self.background_path is not None:
+            background_message = (
+                "The output path is the same as the background audio: "
+                f"{self.background_path}"
+            )
+            self._require_output_is_not_same_file_as(
+                self.background_path,
+                background_message,
+            )
 
     def _require_output_is_not_same_file_as(self, input_path, message):
         input_file = Path(input_path)
@@ -94,6 +102,13 @@ class ReplaceVideoAudio:
                 f"{self.background_path}"
             )
 
+    def _require_original_file(self):
+        require_original = RequireOriginalVoice(
+            original_path=self.original_path,
+            output_path=self.output_path,
+        )
+        require_original.call()
+
     def _write_replaced_video(self):
         background_format = self._read_background_format()
         builder = BuildReplaceAudioCommand(
@@ -102,6 +117,7 @@ class ReplaceVideoAudio:
             output_path=self.output_path,
             background_path=self.background_path,
             background_format=background_format,
+            original_path=self.original_path,
         )
         command = builder.call()
         result = run_command(command)
@@ -129,4 +145,6 @@ class ReplaceVideoAudio:
         }
         if self.background_path is not None:
             details["background_path"] = self.background_path
+        if self.original_path is not None:
+            details["original_path"] = self.original_path
         self.event_bus.publish(EVENT_VIDEO_AUDIO_REPLACED, **details)

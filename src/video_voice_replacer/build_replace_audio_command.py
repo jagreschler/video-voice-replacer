@@ -1,3 +1,6 @@
+from video_voice_replacer.build_original_voice_mix import BuildOriginalVoiceMix
+
+
 class BuildReplaceAudioCommand:
     def __init__(
         self,
@@ -7,17 +10,29 @@ class BuildReplaceAudioCommand:
         output_path,
         background_path=None,
         background_format=None,
+        original_path=None,
     ):
         self.video_path = video_path
         self.audio_path = audio_path
         self.output_path = output_path
         self.background_path = background_path
         self.background_format = background_format
+        self.original_path = original_path
 
     def call(self):
-        if self.background_path is None:
+        if self.original_path is None and self.background_path is None:
             return self._build_voice_command()
-        return self._build_mix_command()
+        if self.original_path is None:
+            return self._build_mix_command()
+        mix = BuildOriginalVoiceMix(
+            video_path=self.video_path,
+            audio_path=self.audio_path,
+            output_path=self.output_path,
+            original_path=self.original_path,
+            background_path=self.background_path,
+            background_format=self.background_format,
+        )
+        return mix.call()
 
     def _build_voice_command(self):
         return [

@@ -361,3 +361,15 @@ Unknown voice ids are caught by `RequireKnownVoice` before any speech request. `
 The argument parser lives in `cli_parser.py` as `build_parser`. `cli.py` keeps `main`, `console_main`, and the dispatch table. Speak tests are split by behavior: blank lines, the cost question, shift warnings, and the voice check each have their own file. Fakes shared by those files live in `tests/speak_fakes.py`. xAI speech HTTP error reports live in `tests/test_xai_speech_errors.py`.
 
 The shift warning prints the overrun to one decimal place, such as `0.8s`. A shift under about 0.05 seconds rounds to `0.0s`. That line is noise: the audio did move, but the warning says it did not. `shift_is_visible` is false when `f"{seconds:.1f}"` is `0.0`. `run_speak` prints a warning only when that is true. A 1.2 second overrun still prints. The timeline still places the later line after the clip that ran long. Only the message is skipped.
+
+## 2026-12-06 — Hear both voices to check sync
+
+Jason found the new voice was out of sync with the picture. He wants to hear the new voice and the original voice at the same time, so a drift is obvious.
+
+`replace-audio` takes an optional `--with-original voice.wav`. That file is the voice track `separate-voice` wrote. The same FFmpeg command that writes the video mixes it in. FFmpeg's `amix` filter adds the sounds together. The original goes through `volume` first. The level is `ORIGINAL_VOICE_VOLUME` in `build_original_voice_mix.py`, set to `0.5`, which is half as loud as the new voice. One named constant means the new voice is not turned down, and the two stay easy to tell apart. The command then prints `Original voice mixed in for checking sync.`
+
+Without the flag, the FFmpeg arguments are the ones from before. No original input, no `volume` filter, and no extra `amix`. A command that only passes `--background` still mixes two inputs, stops when the background ends, and does not scale either input.
+
+With a background, the original is converted to that background's sample rate and channel layout, then mixed as a third input. `duration=first` still ends the mix when the background ends, so the soundtrack stays as long as the picture. Without a background, `duration=longest` keeps the mix going until the longer voice ends. A short new voice does not cut off the rest of the original, which is the part you need when you are listening for drift.
+
+A missing file says `This original voice file does not exist`. A file that cannot be opened says `Could not read this original voice file`. `RequireOriginalVoice` raises those before FFmpeg is started, and the CLI prints the one line and exits 1. The output path cannot be that original file, for the same reason it cannot be the new voice or the background: FFmpeg would overwrite the audio it is about to read. `EVENT_VIDEO_AUDIO_REPLACED` includes `original_path` only when the flag was used. The CLI subscribes to that event and prints the sync line. The command itself does not print.

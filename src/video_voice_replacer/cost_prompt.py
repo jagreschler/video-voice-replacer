@@ -1,10 +1,10 @@
 def confirm_speech_cost(*, voice_id, character_count, estimated_dollars):
-    accepted = confirm_printed_cost(
+    print_cost_summary(
         heading=f"Voice: {voice_id}",
         character_count=character_count,
         estimated_dollars=estimated_dollars,
-        ask=True,
     )
+    accepted = ask_to_continue()
     return accepted
 
 
@@ -13,42 +13,39 @@ def accept_free_speech(*, voice_id, character_count, estimated_dollars):
 
 
 def accept_speech_cost(*, voice_id, character_count, estimated_dollars):
-    accepted = confirm_printed_cost(
+    print_cost_summary(
         heading=f"Voice: {voice_id}",
         character_count=character_count,
         estimated_dollars=estimated_dollars,
-        ask=False,
     )
-    return accepted
+    return True
 
 
 def print_speech_cost(*, voice_id, character_count, estimated_dollars):
-    confirm_printed_cost(
+    print_cost_summary(
         heading=f"Voice: {voice_id}",
         character_count=character_count,
         estimated_dollars=estimated_dollars,
-        ask=False,
     )
 
 
 def confirm_sample_cost(*, voice_count, character_count, estimated_dollars):
-    accepted = confirm_printed_cost(
+    print_cost_summary(
         heading=sample_voice_heading(voice_count),
         character_count=character_count,
         estimated_dollars=estimated_dollars,
-        ask=True,
     )
+    accepted = ask_to_continue()
     return accepted
 
 
 def accept_sample_cost(*, voice_count, character_count, estimated_dollars):
-    accepted = confirm_printed_cost(
+    print_cost_summary(
         heading=sample_voice_heading(voice_count),
         character_count=character_count,
         estimated_dollars=estimated_dollars,
-        ask=False,
     )
-    return accepted
+    return True
 
 
 def accept_free_sample(*, voice_count, character_count, estimated_dollars):
@@ -56,24 +53,18 @@ def accept_free_sample(*, voice_count, character_count, estimated_dollars):
     return True
 
 
-def confirm_printed_cost(*, heading, character_count, estimated_dollars, ask):
+def print_cost_summary(*, heading, character_count, estimated_dollars):
     print(heading)
-    print_estimated_cost(
-        character_count=character_count,
-        estimated_dollars=estimated_dollars,
-    )
-    if not ask:
-        return True
+    print(f"{character_count} characters")
+    formatted_dollars = f"{estimated_dollars:.6f}"
+    print(f"Estimated cost: ${formatted_dollars}")
+
+
+def ask_to_continue():
     print("Continue? [y/N]")
     answer = input()
     accepted = answer_accepts_cost(answer)
     return accepted
-
-
-def print_estimated_cost(*, character_count, estimated_dollars):
-    print(f"{character_count} characters")
-    formatted_dollars = f"{estimated_dollars:.6f}"
-    print(f"Estimated cost: ${formatted_dollars}")
 
 
 def sample_voice_heading(voice_count):

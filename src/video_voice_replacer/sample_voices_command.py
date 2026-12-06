@@ -2,7 +2,7 @@ import os
 import sys
 from pathlib import Path
 
-from video_voice_replacer.build_speech_client import BuildSpeechClient
+from video_voice_replacer.voice_speech_clients import VoiceSpeechClients
 from video_voice_replacer.cost_prompt import (
     accept_free_sample,
     accept_sample_cost,
@@ -50,7 +50,7 @@ def run_sample_voices(parsed):
             confirmer = accept_sample_cost
         else:
             confirmer = confirm_sample_cost
-    factory = BuildSpeechClient(mock_voice=parsed.mock_voice, api_key=api_key)
+    factory = VoiceSpeechClients(mock_voice=parsed.mock_voice, api_key=api_key)
     event_bus = EventBus()
     event_bus.subscribe(EVENT_VOICE_SAMPLE_SKIPPED, print_saved_voice)
     event_bus.subscribe(EVENT_VOICE_SAMPLE_FAILED, print_failed_voice)

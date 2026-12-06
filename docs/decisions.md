@@ -328,6 +328,8 @@ xAI streams the speech WAV, and the RIFF and data sizes in that header are the p
 
 ### One cost printer and one speech client
 
-The character line, the dollar line, and the `Continue? [y/N]` question live in `confirm_printed_cost` and `print_estimated_cost`. `speak` still prints `Voice: <id>` before those lines. `sample-voices` still prints `1 voice` or `N voices` before those lines. The words a person sees for `speak` stay the same.
+`print_cost_summary` prints the heading, the character line, and the dollar line. `ask_to_continue` prints `Continue? [y/N]` and returns the answer. The confirm functions call both. The accept functions and `print_speech_cost` call only the printer. `speak` still prints `Voice: <id>` as the heading. `sample-voices` still prints `1 voice` or `N voices`. The words a person sees stay the same.
 
-`BuildSpeechClient` is the only place that chooses `MockSpeechClient` or `XaiSpeechClient`. `call(voice_id=...)` uses that id for xAI. `call()` with no id still uses the voice the command was built with, which is what `speak` does. A missing or blank key still fails through `require_api_key`.
+`BuildSpeechClient` is the only place that chooses `MockSpeechClient` or `XaiSpeechClient`. The voice id is set when the builder is created, and `call()` takes no arguments. `speak` builds one client for the voice it parsed. `sample-voices` builds one `BuildSpeechClient` per voice through `VoiceSpeechClients`. A missing or blank key still fails through `require_api_key`.
+
+Bytes that are not a WAV, including a file that ends early, become `SpeechFailed` inside `read_wav_clip`, with `xAI sent back audio I couldn't read.` `SampleVoices` already treats `SpeechFailed` as one voice failing, so the other samples are still saved and the run does not end in a traceback.

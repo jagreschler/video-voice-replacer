@@ -2,7 +2,11 @@ import wave
 
 from tests.audio_probe import constant_wav_bytes
 from tests.test_wav_file import unknown_length_wav
-from video_voice_replacer.events import EVENT_VOICE_SAMPLE_SKIPPED, EventBus
+from video_voice_replacer.events import (
+    EVENT_VOICE_SAMPLE_FAILED,
+    EVENT_VOICE_SAMPLE_SKIPPED,
+    EventBus,
+)
 from video_voice_replacer.listed_voice import ListedVoice
 from video_voice_replacer.sample_voices import SampleVoices
 
@@ -60,6 +64,40 @@ def test_a_saved_sample_publishes_a_skipped_event(tmp_path):
     assert skipped == [{"voice_id": "eve", "output_path": str(eve_path)}]
 
 
+def test_unreadable_audio_fails_that_voice_and_keeps_the_others(tmp_path):
+    good_wav = constant_wav_bytes(1000, frame_count=40, sample_rate=24000)
+    failed = []
+    event_bus = EventBus()
+    event_bus.subscribe(EVENT_VOICE_SAMPLE_FAILED, failed.append)
+    command = SampleVoices(
+        catalog=_Catalog(
+            [
+                ListedVoice(voice_id="eve", name="Eve"),
+                ListedVoice(voice_id="ara", name="Ara"),
+            ]
+        ),
+        event_bus=event_bus,
+        speech_client_factory=_BytesByVoice({"eve": good_wav, "ara": b""}),
+        confirmer=_accept,
+        sample_text="Hi",
+        output_directory=tmp_path,
+        force=False,
+    )
+
+    result = command.call()
+
+    assert (tmp_path / "eve.wav").is_file()
+    assert not (tmp_path / "ara.wav").exists()
+    assert result.written_voice_ids == ["eve"]
+    assert result.failed_voice_ids == ["ara"]
+    assert failed == [
+        {
+            "voice_id": "ara",
+            "message": "xAI sent back audio I couldn't read.",
+        }
+    ]
+
+
 def _accept(*, voice_count, character_count, estimated_dollars):
     return True
 
@@ -78,6 +116,14 @@ class _StreamedFactory:
 
     def call(self, voice_id):
         return _StreamedClient(self.wav_bytes)
+
+
+class _BytesByVoice:
+    def __init__(self, wavs):
+        self.wavs = wavs
+
+    def call(self, voice_id):
+        return _StreamedClient(self.wavs[voice_id])
 
 
 class _StreamedClient:

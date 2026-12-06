@@ -358,4 +358,6 @@ Unknown voice ids are caught by `RequireKnownVoice` before any speech request. `
 
 ### Do not warn about a tenth of a second
 
+The argument parser lives in `cli_parser.py` as `build_parser`. `cli.py` keeps `main`, `console_main`, and the dispatch table. Speak tests are split by behavior: blank lines, the cost question, shift warnings, and the voice check each have their own file. Fakes shared by those files live in `tests/speak_fakes.py`. xAI speech HTTP error reports live in `tests/test_xai_speech_errors.py`.
+
 The shift warning prints the overrun to one decimal place, such as `0.8s`. A shift under about 0.05 seconds rounds to `0.0s`. That line is noise: the audio did move, but the warning says it did not. `shift_is_visible` is false when `f"{seconds:.1f}"` is `0.0`. `run_speak` prints a warning only when that is true. A 1.2 second overrun still prints. The timeline still places the later line after the clip that ran long. Only the message is skipped.

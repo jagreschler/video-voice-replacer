@@ -32,6 +32,7 @@ def run_replace_audio(parsed):
         output_path=parsed.output_path,
         background_path=parsed.background_path,
         original_path=parsed.original_path,
+        loudness_reference_path=parsed.loudness_reference_path,
         event_bus=event_bus,
         match_loudness=not parsed.no_match_loudness,
     )

@@ -28,6 +28,7 @@ class ReplaceVideoAudio:
         event_bus,
         background_path=None,
         original_path=None,
+        loudness_reference_path=None,
         match_loudness=True,
     ):
         self.video_path = str(video_path)
@@ -40,6 +41,9 @@ class ReplaceVideoAudio:
         self.original_path = None
         if original_path is not None:
             self.original_path = str(original_path)
+        self.loudness_reference_path = None
+        if loudness_reference_path is not None:
+            self.loudness_reference_path = str(loudness_reference_path)
         self.match_loudness = match_loudness
 
     def call(self):
@@ -47,22 +51,30 @@ class ReplaceVideoAudio:
         self._require_video_file()
         self._require_audio_file()
         self._require_background_file()
-        self._require_original_file()
+        command = RequireOriginalVoice(original_path=self.original_path)
+        command.call()
         loudness_match = self._loudness_match()
+        voice_path = self.audio_path
+        if loudness_match is not None:
+            voice_path = loudness_match.matched_path
         try:
-            self._write_replaced_video(loudness_match.voice_path)
+            self._write_replaced_video(voice_path)
         finally:
-            loudness_match.cleanup()
-        loudness_match.publish()
+            if loudness_match is not None:
+                loudness_match.cleanup()
+        if loudness_match is not None:
+            loudness_match.publish()
         self._publish_replaced()
 
     def _loudness_match(self):
+        if not self.match_loudness:
+            return None
         command = MatchVoiceLoudness(
             video_path=self.video_path,
             voice_path=self.audio_path,
             original_path=self.original_path,
+            loudness_reference_path=self.loudness_reference_path,
             event_bus=self.event_bus,
-            enabled=self.match_loudness,
         )
         command.call()
         return command
@@ -101,12 +113,11 @@ class ReplaceVideoAudio:
                 f"{self.background_path}"
             )
 
-    def _require_original_file(self):
-        require_original = RequireOriginalVoice(original_path=self.original_path)
-        require_original.call()
-
     def _write_replaced_video(self, voice_path):
-        background_format = self._read_background_format()
+        background_format = None
+        if self.background_path is not None:
+            probe = AudioFormatProbe(audio_path=self.background_path)
+            background_format = probe.call()
         builder = BuildReplaceAudioCommand(
             video_path=self.video_path,
             audio_path=voice_path,
@@ -125,13 +136,6 @@ class ReplaceVideoAudio:
                 prefix="Could not replace the audio in this video",
             )
             raise AudioReplaceFailed(message)
-
-    def _read_background_format(self):
-        if self.background_path is None:
-            return None
-        probe = AudioFormatProbe(audio_path=self.background_path)
-        background_format = probe.call()
-        return background_format
 
     def _publish_replaced(self):
         details = {

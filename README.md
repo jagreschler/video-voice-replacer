@@ -222,7 +222,7 @@ The speech API is [xAI text-to-speech](https://docs.x.ai/developers/model-capabi
 video-voice-replacer replace-audio input.mp4 new-voice.wav -o output.mp4 --background background.wav
 ```
 
-`output.mp4` keeps the picture from `input.mp4`. The sound is `new-voice.wav` mixed with `background.wav` (the file from `separate-voice`). The picture is copied as-is. The mix is encoded as AAC audio, which is the compressed sound most video players expect inside an MP4 file. The background keeps its original loudness. The new voice is turned up or down so it is about as loud as the original speaker (`--with-original` when you have it, otherwise the video's own audio). `--no-match-loudness` leaves the new voice at its own level. The mix lasts as long as the background, so a shorter new voice does not cut the rest of the picture's sound. If the new voice runs past the end of the background, the mix still stops there.
+`output.mp4` keeps the picture from `input.mp4`. The sound is `new-voice.wav` mixed with `background.wav` (the file from `separate-voice`). The picture is copied as-is. The mix is encoded as AAC audio, which is the compressed sound most video players expect inside an MP4 file. The background keeps its original loudness. The new voice is turned up or down to match the original speaker. Pass `--loudness-reference voice.wav` (the clean voice from `separate-voice`) for best results. `--no-match-loudness` leaves the new voice at its own level. The mix lasts as long as the background, so a shorter new voice does not cut the rest of the picture's sound. If the new voice runs past the end of the background, the mix still stops there.
 
 Without `--background`, the command replaces the whole sound track with the new voice alone:
 

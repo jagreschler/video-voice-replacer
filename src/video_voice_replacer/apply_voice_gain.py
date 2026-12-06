@@ -5,6 +5,8 @@ from video_voice_replacer.ffmpeg_runner import (
     run_command,
 )
 
+PEAK_LIMITER = "alimiter=limit=0.95:level=false"
+
 
 class ApplyVoiceGain:
     def __init__(self, *, audio_path, output_path, gain_db):
@@ -30,8 +32,14 @@ class ApplyVoiceGain:
             "-i",
             self.audio_path,
             "-af",
-            f"volume={self.gain_db:.1f}dB",
+            self._audio_filter(),
             "-c:a",
-            "pcm_s16le",
+            "pcm_f32le",
             self.output_path,
         ]
+
+    def _audio_filter(self):
+        volume = f"volume={self.gain_db:.1f}dB"
+        if self.gain_db <= 0:
+            return volume
+        return f"{volume},{PEAK_LIMITER}"

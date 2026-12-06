@@ -444,13 +444,17 @@ Integrated loudness (LUFS) is the average level a person hears. Two files can sh
 
 The gain is applied to a temporary copy of the new voice, then the existing mix uses that file. The background and the half-volume original stay on the filters they already had. Putting `volume` into each of those three graphs would be a second copy of the same idea, and a mistake there would turn the background up too.
 
-### The reference is the speaker when we have one
+### The reference is a separate file
 
-`--with-original` points at the separated vocals, which are the speaker without music and noise. That file is the reference. Without the flag, the video's own audio is the reference. The background file is not the reference. It is everything except the voice, so matching to it would chase the music.
+`--with-original` mixes the original voice into the output so you can hear sync. A finished export leaves that flag off. When the flag was also the loudness reference, the finished export measured the whole video, music included, and the new voice came out too loud.
 
-### The gain stays inside 12 dB
+`--loudness-reference` is only a measurement. It is not mixed in. Pass the clean voice from `separate-voice`, usually `voice.wav`. The order is that file when it is set, then the `--with-original` file, then the video's own audio. The background file is still not a reference. It is everything except the voice.
+
+### The gain stays inside 12 dB, and peaks stay inside full scale
 
 `MAX_VOICE_GAIN_DB` is 12. A generated voice is often a few dB off, and sometimes about 10. More than 12 dB usually means the measurement is not the speaker: a noise floor, or a file that is almost silence. The command applies the 12 dB and leaves the rest of the gap, instead of blasting or muting the voice. The same number is the limit in both directions.
+
+A positive gain can push peaks over 0 dBFS. The samples would then be chopped flat. When the gain is above zero, the filter is `volume`, then `alimiter=limit=0.95:level=false`. The limiter only caps, at just under full scale. `level=false` keeps it from turning the whole voice up. The gained file is 32-bit float, so a peak over full scale would still be stored if the limiter were missing. A negative gain does not add the limiter. `--no-match-loudness` does not build `MatchVoiceLoudness` at all.
 
 ### Skip when there is nothing to trust
 

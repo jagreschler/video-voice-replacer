@@ -7,7 +7,7 @@ def test_speak_missing_key_exits_without_a_prompt(tmp_path, monkeypatch, capsys)
     monkeypatch.delenv("XAI_API_KEY", raising=False)
     prompted = []
 
-    def confirmer(*, voice_id, character_count, estimated_dollars):
+    def confirmer(*, voice_label, character_count, estimated_dollars):
         prompted.append(character_count)
         return True
 

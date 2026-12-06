@@ -284,7 +284,7 @@ Listing does not synthesize speech, so xAI does not charge for it. There is no c
 
 ### speak --voice
 
-`--voice` sets the voice id sent as `voice_id` in the text-to-speech POST. The default is still `eve`, so a command that does not pass `--voice` behaves as it did before. `XAI_TTS_VOICE_ID` remains that default. The request uses the id it was given instead of always reading the constant inside `synthesize`. `BuildSpeechClient` passes the id into `XaiSpeechClient`. `SpeakTranscript` passes the same id to the confirmer. `print_speech_cost` prints `Voice: <id>` on its own line, before the character count, so the cost question names the voice you are about to buy. `--yes` prints that same line and still skips the question.
+`--voice` sets the voice id sent as `voice_id` in the text-to-speech POST. The default is still `eve`, so a command that does not pass `--voice` behaves as it did before. `XAI_TTS_VOICE_ID` remains that default. The request uses the id it was given instead of always reading the constant inside `synthesize`. `BuildSpeechClient` passes the id into `XaiSpeechClient`. `SpeakTranscript` passes that text to the confirmer as `voice_label`. `print_speech_cost` prints `Voice: <label>` on its own line, before the character count, so the cost question names the voice you are about to buy. `--yes` prints that same line and still skips the question.
 
 xAI compares voice ids without caring about capital letters. `eve`, `Eve`, and `EVE` are one voice. This command does not rewrite the id. It sends the letters you typed, and the cost line shows those same letters.
 
@@ -420,7 +420,7 @@ Jason cloned a voice in the xAI console and wanted `speak --voice` to accept tha
 
 ### A custom voice is resolved before speech
 
-`ResolveVoice` replaced `RequireKnownVoice`. `call()` returns the voice id to send. `run_speak` runs that command before it builds the speech client, and only when `--mock-voice` is off. `BuildSpeechClient` is constructed with the returned id, so `XaiSpeechClient` is created with the voice it will send. Nothing writes `voice_id` onto a client that already exists. `voice_label` lives in its own module. `SpeakTranscript` receives that string as `voice_label` and prints it on the cost line. It does not resolve voices and it does not know the catalog.
+`ResolveVoice` replaced `RequireKnownVoice`. `call()` returns the voice id to send. `run_speak` runs that command before it builds the speech client, and only when `--mock-voice` is off. `BuildSpeechClient` is constructed with the returned id, so `XaiSpeechClient` is created with the voice it will send. Nothing writes `voice_id` onto a client that already exists. `voice_label` lives in its own module. `SpeakTranscript` receives that string as `voice_label` and passes the same keyword to the confirmer (`confirm_speech_cost`, `accept_speech_cost`, or `accept_free_speech`). The cost line prints that label. It does not resolve voices and it does not know the catalog.
 
 Resolution runs before the transcript is read. An all-blank transcript with an unknown voice, or with two custom voices of the same name, prints that voice error and never reaches `Every line is blank, so there is nothing to speak.` A known voice on an all-blank transcript still prints the blank-line error, still skips the cost question, and still writes no WAV.
 

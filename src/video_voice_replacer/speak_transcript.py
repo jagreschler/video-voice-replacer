@@ -41,7 +41,7 @@ class SpeakTranscript:
             raise SpeechFailed(BLANK_TRANSCRIPT_MESSAGE)
         cost = estimate_speech_cost(segments)
         confirmed = self.confirmer(
-            voice_id=self.voice_label,
+            voice_label=self.voice_label,
             character_count=cost.character_count,
             estimated_dollars=cost.estimated_dollars,
         )

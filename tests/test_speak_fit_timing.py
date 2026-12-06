@@ -100,5 +100,5 @@ def _short_slots(tmp_path):
     return transcript_path, output_path
 
 
-def _accept(*, voice_id, character_count, estimated_dollars):
+def _accept(*, voice_label, character_count, estimated_dollars):
     return True

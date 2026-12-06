@@ -26,7 +26,7 @@ def test_blank_lines_stay_silent_and_are_left_out_of_the_cost(tmp_path):
     speech_client = MockSpeechClient()
     seen = {}
 
-    def accept(*, voice_id, character_count, estimated_dollars):
+    def accept(*, voice_label, character_count, estimated_dollars):
         seen["character_count"] = character_count
         return True
 
@@ -65,7 +65,7 @@ def test_an_all_blank_transcript_is_not_priced_or_spoken(tmp_path):
     speech_client = MockSpeechClient()
     asked = []
 
-    def confirmer(*, voice_id, character_count, estimated_dollars):
+    def confirmer(*, voice_label, character_count, estimated_dollars):
         asked.append(character_count)
         return True
 

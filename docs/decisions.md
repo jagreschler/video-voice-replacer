@@ -439,3 +439,35 @@ If either list raises `SpeechFailed`, `call()` returns the typed value and speak
 The README used to explain how to clone a voice from a clip: separate the speech, trim a sample, and upload that file in the xAI console. That does not work for someone else's recording. xAI voice cloning requires the speaker to read a live passphrase in the console ([Voice cloning](https://x.ai/voice/cloning)), so only your own voice can be cloned. Jason decided not to use cloning, and that how-to is gone.
 
 `voices` still lists custom voices from the xAI account, and `speak --voice` still accepts a custom voice's name or id. Those stay because they are harmless: they do not create a voice.
+
+## 2026-12-06 — Match the new voice's loudness
+
+A generated voice can sit several dB above or below the person in the original video. That jump is easy to hear, and it is louder still when `--background` or `--with-original` keeps the rest of the soundtrack at its old level.
+
+### One gain, measured in LUFS
+
+Integrated loudness (LUFS) is the average level a person hears. Two files can share a peak and still sound very different. `MeasureIntegratedLoudness` asks ffmpeg for `loudnorm=print_format=json` and reads `input_i`. That field is one number, so the code does not scrape a paragraph of filter text. The difference between the reference and the new voice, in dB, is the gain. ffmpeg's `volume=XdB` shifts LUFS by about that many dB. One LU is one dB, so a matched voice lands within about 1 LU.
+
+The gain is applied to a temporary copy of the new voice, then the existing mix uses that file. The background and the half-volume original stay on the filters they already had. Putting `volume` into each of those three graphs would be a second copy of the same idea, and a mistake there would turn the background up too.
+
+### The reference is a separate file
+
+`--with-original` mixes the original voice into the output so you can hear sync. A finished export leaves that flag off. When the flag was also the loudness reference, the finished export measured the whole video, music included, and the new voice came out too loud.
+
+`--loudness-reference` is only a measurement. It is not mixed in. Pass the clean voice from `separate-voice`, usually `voice.wav`. The order is that file when it is set, then the `--with-original` file, then the video's own audio. The background file is still not a reference. It is everything except the voice.
+
+A `--loudness-reference` path that is not on disk is an input error, the same as a missing video or voice. `RequireReplaceInputs` checks the output path, the video, the new voice, the background, the original voice, and that reference before any ffmpeg work. The command exits 1 and prints `This loudness reference file does not exist: ...`.
+
+### The gain stays inside 12 dB, and peaks stay inside full scale
+
+`MAX_VOICE_GAIN_DB` is 12. A generated voice is often a few dB off, and sometimes about 10. More than 12 dB usually means the measurement is not the speaker: a noise floor, or a file that is almost silence. The command applies the 12 dB and leaves the rest of the gap, instead of blasting or muting the voice. The same number is the limit in both directions.
+
+A positive gain can push peaks over 0 dBFS. The samples would then be chopped flat. When the gain is above zero, the filter is `volume`, then `alimiter=limit=0.95:level=false`. The limiter only caps, at just under full scale. `level=false` keeps it from turning the whole voice up. The gained file is 32-bit float, so a peak over full scale would still be stored if the limiter were missing. A negative gain does not add the limiter. `--no-match-loudness` uses `UnchangedVoiceLoudness` instead of `MatchVoiceLoudness`. That stand-in keeps the new voice path, and its cleanup and publish do nothing, so `ReplaceVideoAudio.call` always writes `matched_path`, then cleans up and publishes.
+
+### Skip when there is nothing to trust
+
+Silence, a measurement ffmpeg cannot finish, and digital silence (`-inf`, or anything at or below -70 LUFS, the silence gate) do not produce a gain. A clip shorter than about 0.4 seconds also has no integrated loudness, because the meter needs that much audio. The new voice is mixed as it was, and the command prints `Could not measure loudness, so the new voice level is unchanged.` A missing `ffmpeg` is still the usual install error. It is not reported as a skipped match.
+
+`--no-match-loudness` turns the step off, the same way `--no-fit-timing` turns fitting off. The adjustment runs unless that flag is set.
+
+`ReplaceVideoAudio` publishes `EVENT_LOUDNESS_MATCHED` with `gain_db` after the video is written. The CLI prints `Matched voice loudness (+3.2 dB).` A skipped measurement publishes `EVENT_LOUDNESS_MATCH_SKIPPED`, and the CLI prints the one note. The command class does not print.

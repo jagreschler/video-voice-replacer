@@ -129,4 +129,14 @@ def build_parser():
         dest="original_path",
         help="Also mix in the original voice, quietly, to check sync.",
     )
+    replace_parser.add_argument(
+        "--loudness-reference",
+        dest="loudness_reference_path",
+        help="Match the new voice to this file, without mixing it in.",
+    )
+    replace_parser.add_argument(
+        "--no-match-loudness",
+        action="store_true",
+        help="Leave the new voice at its own loudness.",
+    )
     return parser

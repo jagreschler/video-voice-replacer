@@ -1,3 +1,4 @@
+import io
 import json
 import urllib.error
 
@@ -43,12 +44,13 @@ def test_catalog_rejected_key(monkeypatch):
     codes = [401, 403]
     for code in codes:
         def reject(request, timeout=None, status_code=code):
+            body = io.BytesIO(b'{"error": "nope"}')
             raise urllib.error.HTTPError(
                 request.full_url,
                 status_code,
                 "denied",
                 None,
-                None,
+                body,
             )
 
         monkeypatch.setattr(
@@ -73,3 +75,26 @@ def test_catalog_network_failure(monkeypatch):
 
     with pytest.raises(SpeechFailed, match="Could not reach xAI"):
         catalog.list_voices()
+
+
+def test_catalog_http_error_includes_the_reason(monkeypatch):
+    def reject(request, timeout=None):
+        body = io.BytesIO(b'{"message": "try again"}')
+        raise urllib.error.HTTPError(
+            request.full_url,
+            500,
+            "error",
+            None,
+            body,
+        )
+
+    monkeypatch.setattr(
+        "video_voice_replacer.xai_voice_catalog.urllib.request.urlopen",
+        reject,
+    )
+    catalog = XaiVoiceCatalog(api_key="test-key")
+
+    with pytest.raises(SpeechFailed) as caught:
+        catalog.list_voices()
+
+    assert str(caught.value) == "Could not list xAI voices (500): try again"

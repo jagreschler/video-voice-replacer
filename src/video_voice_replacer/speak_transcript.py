@@ -23,6 +23,7 @@ class SpeakTranscript:
         speech_client,
         confirmer,
         voice_id,
+        require_known_voice=None,
     ):
         self.transcript_path = str(transcript_path)
         self.output_path = str(output_path)
@@ -30,11 +31,14 @@ class SpeakTranscript:
         self.speech_client = speech_client
         self.confirmer = confirmer
         self.voice_id = voice_id
+        self.require_known_voice = require_known_voice
 
     def call(self):
         segments = read_transcript(self.transcript_path)
         if every_segment_is_blank(segments):
             raise SpeechFailed(BLANK_TRANSCRIPT_MESSAGE)
+        if self.require_known_voice is not None:
+            self.require_known_voice.call()
         cost = estimate_speech_cost(segments)
         confirmed = self.confirmer(
             voice_id=self.voice_id,

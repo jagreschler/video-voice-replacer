@@ -69,7 +69,7 @@ def test_synthesize_sends_the_chosen_voice(monkeypatch):
     assert returned == wav_bytes
 
 
-def test_unknown_voice_names_the_voices_command(monkeypatch):
+def test_http_error_shows_the_body_for_400_and_404(monkeypatch):
     codes = [400, 404]
     for code in codes:
         def reject(request, timeout=None, status_code=code):
@@ -92,34 +92,29 @@ def test_unknown_voice_names_the_voices_command(monkeypatch):
             client.synthesize("hello")
 
         message = str(caught.value)
-        assert message == (
-            "Unknown voice. Run video-voice-replacer voices to see the choices."
-        )
+        assert message == f"xAI text-to-speech failed ({code}): unknown voice id"
 
 
-def test_status_alone_does_not_mean_an_unknown_voice(monkeypatch):
+def test_http_error_without_a_body_has_no_reason(monkeypatch):
     def reject(request, timeout=None):
-        body = io.BytesIO(b'{"message": "missing file"}')
         raise urllib.error.HTTPError(
             request.full_url,
-            404,
-            "Not Found",
+            400,
+            "Bad Request",
             None,
-            body,
+            None,
         )
 
     monkeypatch.setattr(
         "video_voice_replacer.xai_speech_client.urllib.request.urlopen",
         reject,
     )
-    client = XaiSpeechClient(api_key="test-key", voice_id="nope")
+    client = XaiSpeechClient(api_key="test-key")
 
     with pytest.raises(SpeechFailed) as caught:
         client.synthesize("hello")
 
-    message = str(caught.value)
-    assert message == "xAI text-to-speech failed (404): missing file"
-    assert "voices" not in message
+    assert str(caught.value) == "xAI text-to-speech failed (400)."
 
 
 def test_http_error_includes_a_short_reason(monkeypatch):
@@ -128,6 +123,7 @@ def test_http_error_includes_a_short_reason(monkeypatch):
         b'{"message": "text must not be empty"}',
         b'{"error": {"message": "text must not be empty"}}',
         b"text must not be empty",
+        b'{"error": "text   must\\nnot be empty"}',
     ]
     for body in bodies:
         def reject(request, timeout=None, payload=body):

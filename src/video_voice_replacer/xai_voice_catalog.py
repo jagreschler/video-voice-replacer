@@ -4,6 +4,7 @@ import urllib.request
 
 from video_voice_replacer.errors import SpeechFailed
 from video_voice_replacer.listed_voice import ListedVoice
+from video_voice_replacer.xai_error_reason import read_error_reason
 
 XAI_TTS_VOICES_URL = "https://api.x.ai/v1/tts/voices"
 
@@ -46,4 +47,7 @@ def _unreadable_list_message():
 def _http_failure_message(error):
     if error.code == 401 or error.code == 403:
         return "xAI rejected the API key."
-    return f"Could not list xAI voices ({error.code})."
+    reason = read_error_reason(error)
+    if reason == "":
+        return f"Could not list xAI voices ({error.code})."
+    return f"Could not list xAI voices ({error.code}): {reason}"

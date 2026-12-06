@@ -12,11 +12,6 @@ from video_voice_replacer.events import EventBus
 from video_voice_replacer.require_api_key import require_api_key
 from video_voice_replacer.require_known_voice import RequireKnownVoice
 from video_voice_replacer.speak_transcript import SpeakTranscript
-from video_voice_replacer.transcript_file import read_transcript
-from video_voice_replacer.transcript_segment import (
-    BLANK_TRANSCRIPT_MESSAGE,
-    every_segment_is_blank,
-)
 from video_voice_replacer.wav_timeline import format_line_shift, shift_is_visible
 from video_voice_replacer.xai_voice_catalog import XaiVoiceCatalog
 
@@ -36,21 +31,16 @@ def run_speak(parsed, build_speech_client, voice_catalog=None):
     except SpeechFailed as error:
         print(error, file=sys.stderr)
         return 1
-    try:
-        segments = read_transcript(parsed.transcript_path)
-    except TranscriptUnreadable as error:
-        print(error, file=sys.stderr)
-        return 1
-    if every_segment_is_blank(segments):
-        print(BLANK_TRANSCRIPT_MESSAGE, file=sys.stderr)
-        return 1
+    require_known_voice = None
     if not parsed.mock_voice:
-        refused = _refuse_unknown_voice(
-            voice_id=voice_id,
-            api_key=api_key,
-            voice_catalog=voice_catalog,
-        )
-        if refused:
+        try:
+            require_known_voice = _build_known_voice_check(
+                voice_id=voice_id,
+                api_key=api_key,
+                voice_catalog=voice_catalog,
+            )
+        except SpeechFailed as error:
+            print(error, file=sys.stderr)
             return 1
     event_bus = EventBus()
     if parsed.mock_voice:
@@ -67,6 +57,7 @@ def run_speak(parsed, build_speech_client, voice_catalog=None):
         speech_client=speech_client,
         confirmer=confirmer,
         voice_id=voice_id,
+        require_known_voice=require_known_voice,
     )
     try:
         timeline = command.call()
@@ -85,19 +76,10 @@ def run_speak(parsed, build_speech_client, voice_catalog=None):
     return 0
 
 
-def _refuse_unknown_voice(*, voice_id, api_key, voice_catalog):
+def _build_known_voice_check(*, voice_id, api_key, voice_catalog):
     catalog = voice_catalog
     if catalog is None:
-        try:
-            stripped = require_api_key(api_key)
-        except SpeechFailed as error:
-            print(error, file=sys.stderr)
-            return True
+        stripped = require_api_key(api_key)
         catalog = XaiVoiceCatalog(api_key=stripped)
     command = RequireKnownVoice(catalog=catalog, voice_id=voice_id)
-    try:
-        command.call()
-    except SpeechFailed as error:
-        print(error, file=sys.stderr)
-        return True
-    return False
+    return command

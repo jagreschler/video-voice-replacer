@@ -133,7 +133,7 @@ def test_a_failed_voice_is_reported_and_the_others_are_written(
     assert (output_directory / "eve.wav").is_file()
     assert not (output_directory / "ara.wav").exists()
     assert (
-        "ara: Unknown voice. Run video-voice-replacer voices to see the choices."
+        "ara: xAI text-to-speech failed (404): unknown voice"
         in captured.out
     )
     assert f"Samples are in {output_directory}" in captured.out

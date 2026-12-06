@@ -166,7 +166,7 @@ video-voice-replacer speak transcript.json new-voice.wav --voice ara
 
 xAI treats voice ids as the same regardless of capital letters, so `ara`, `Ara`, and `ARA` are one voice. The command sends the id you typed. Before the cost question, a real run checks that id against the list from `voices`. If it is not there, the command prints `Unknown voice: <id>. Run video-voice-replacer voices to see the choices.` and exits 1. It does not ask about cost, and no WAV is written. If the list cannot be loaded, speak continues and asks the cost question as usual. `--mock-voice` does not check the list.
 
-If xAI still rejects the voice, and the error text says the voice is unknown, you get `Unknown voice. Run video-voice-replacer voices to see the choices.` Other errors from xAI include the short reason xAI sent, for example `xAI text-to-speech failed (400): text must not be empty`. A rejected API key still says `xAI rejected the API key.`
+If xAI rejects the speech request, the message includes the short reason xAI sent, for example `xAI text-to-speech failed (400): text must not be empty`. A rejected API key still says `xAI rejected the API key.`
 
 `new-voice.wav` places each line at the `start` time from the transcript. The gaps between lines are silence. The file lasts at least until the last segment's `end`. If a line's audio runs past the next line's start, the later line moves forward so no words are cut off, and the command prints a short warning. A shift that would print as `0.0s` is left out.
 

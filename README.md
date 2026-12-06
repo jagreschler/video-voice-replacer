@@ -24,10 +24,13 @@ You need Python 3.12 or newer, and [FFmpeg](https://ffmpeg.org/) (the `ffmpeg` a
 ```bash
 # macOS
 brew install ffmpeg
+brew install python-tk@3.12
 
 # Ubuntu / Debian
 sudo apt install ffmpeg python3-tk
 ```
+
+Homebrew's Python does not include Tkinter, so `python-tk@3.12` supplies the window pieces the transcript editor needs, and it matches the Python 3.12 this project asks for.
 
 On Windows, install FFmpeg from the website and add it to your PATH.
 
@@ -81,7 +84,7 @@ video-voice-replacer edit transcript.json
 
 A window opens with one row per segment. The time range is shown and cannot be edited. The words sit in a text field. Save writes those words back to the same file. The times stay the same. If the file is missing or is not a transcript, the command prints a short error and exits with status 1, and no window opens.
 
-The window uses Tkinter, which comes with Python. On Ubuntu or Debian, if Python says `tkinter` is missing, install it with `sudo apt install python3-tk`.
+The window uses Tkinter, which comes with Python. On Ubuntu or Debian, if Python says `tkinter` is missing, install it with `sudo apt install python3-tk`. On a Mac with Homebrew's Python, that error is `ModuleNotFoundError: No module named 'tkinter'`; install the matching pieces with `brew install python-tk@3.12`.
 
 ## List voices
 

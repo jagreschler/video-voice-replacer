@@ -74,7 +74,7 @@ The file is a JSON list, written as UTF-8. Each item has `start`, `end`, and `te
 
 ### Tkinter, the window that ships with Python
 
-The editor is a Tkinter window. Tkinter is Python's standard GUI library. It draws windows on the screen, and it comes with Python, so this step does not add a package to install. Jason runs `video-voice-replacer edit transcript.json` with the same Python he already has. On Ubuntu and Debian the window pieces are sometimes split into the `python3-tk` package. That is still the standard library, not a new dependency of this project.
+The editor is a Tkinter window. Tkinter is Python's standard GUI library. It draws windows on the screen, and it comes with Python, so this step does not add a package to install. Jason runs `video-voice-replacer edit transcript.json` with the same Python he already has. On Ubuntu and Debian the window pieces are sometimes split into the `python3-tk` package. Homebrew's Python on macOS leaves them out as well; the later note names `python-tk@3.12`. That is still the standard library, not a new dependency of this project.
 
 A widget is one control in that window. Each segment is a row: a label widget shows the time range (for example `0:02.4 to 0:05.1`), and an entry widget holds the words. The label is read-only. The entry can be edited. Save is a button widget.
 
@@ -333,3 +333,7 @@ xAI streams the speech WAV, and the RIFF and data sizes in that header are the p
 `BuildSpeechClient` is the only place that chooses `MockSpeechClient` or `XaiSpeechClient`. The voice id is set when the builder is created, and `call()` takes no arguments. `speak` builds one client for the voice it parsed. `sample-voices` builds one `BuildSpeechClient` per voice through `VoiceSpeechClients`. A missing or blank key still fails through `require_api_key`.
 
 Bytes that are not a WAV, including a file that ends early, become `SpeechFailed` inside `read_wav_clip`, with `xAI sent back audio I couldn't read.` `SampleVoices` already treats `SpeechFailed` as one voice failing, so the other samples are still saved and the run does not end in a traceback.
+
+## 2026-12-06 — Homebrew Python and Tkinter
+
+Homebrew's `python@3.12` is built without Tkinter. `video-voice-replacer edit` then stops with `ModuleNotFoundError: No module named 'tkinter'`. The README tells macOS readers to run `brew install python-tk@3.12`. That formula matches Python 3.12, which is what `pyproject.toml` requires (`requires-python = ">=3.12"`) and what the README asks for. It is still the standard library. It is not a dependency line in the project.

@@ -9,10 +9,13 @@ class BuildSpeechClient:
         self.api_key = api_key
         self.voice_id = voice_id
 
-    def call(self):
+    def call(self, voice_id=None):
+        chosen_voice_id = self.voice_id
+        if voice_id is not None:
+            chosen_voice_id = voice_id
         if self.mock_voice:
             client = MockSpeechClient()
             return client
         stripped = require_api_key(self.api_key)
-        client = XaiSpeechClient(api_key=stripped, voice_id=self.voice_id)
+        client = XaiSpeechClient(api_key=stripped, voice_id=chosen_voice_id)
         return client

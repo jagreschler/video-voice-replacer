@@ -105,7 +105,7 @@ export XAI_API_KEY="paste-your-key-here"
 video-voice-replacer sample-voices
 ```
 
-The files go in a `voice-samples` folder inside `video-voice-replacer` in your home directory. The folder is created if it is missing. `--out-dir` writes them somewhere else.
+The files go in a `voice-samples` folder inside `video-voice-replacer` in your home directory. The folder is created if it is missing. `--out-dir` writes them somewhere else. Each file is a normal WAV, with a real length in the header, so a player can open it.
 
 ```bash
 video-voice-replacer sample-voices --out-dir voice-samples
@@ -121,7 +121,7 @@ A voice that already has a WAV in that folder is skipped. The command prints `ev
 
 `--yes` skips the question for scripts. It still prints the count and the estimated cost, and it still needs `XAI_API_KEY` unless you also pass `--mock-voice`.
 
-`--mock-voice` is a free dry run. It does not read `XAI_API_KEY`, does not ask the cost question, and does not call xAI. It writes stand-in WAVs for two voices, `eve` and `ara`, so you can try the command with no key. Samples that are already in the folder are still skipped, and `--force` still replaces them.
+`--mock-voice` is a free dry run. It does not read `XAI_API_KEY`, does not ask the cost question, and does not call xAI. It writes stand-in WAVs for two voices, `eve` and `ara`, so you can try the command with no key. With no `--out-dir`, those files go in `~/video-voice-replacer/mock-voice-samples`, a different folder from the real samples, so a later real run does not skip a voice because a fake WAV is already there. Samples that are already in the folder you are using are still skipped, and `--force` still replaces them.
 
 If one voice fails, the command prints a short line that names that voice and keeps going. The other WAVs are still written. The command exits 1 when any voice failed.
 

@@ -2,18 +2,22 @@ import os
 import sys
 from pathlib import Path
 
+from video_voice_replacer.build_speech_client import BuildSpeechClient
 from video_voice_replacer.cost_prompt import (
     accept_free_sample,
     accept_sample_cost,
     confirm_sample_cost,
 )
 from video_voice_replacer.errors import SpeechFailed
-from video_voice_replacer.events import EventBus
+from video_voice_replacer.events import (
+    EVENT_VOICE_SAMPLE_FAILED,
+    EVENT_VOICE_SAMPLE_SKIPPED,
+    EventBus,
+)
 from video_voice_replacer.fixed_voice_catalog import FixedVoiceCatalog
 from video_voice_replacer.listed_voice import ListedVoice
 from video_voice_replacer.require_api_key import require_api_key
 from video_voice_replacer.sample_voices import SampleVoices
-from video_voice_replacer.voice_client_factory import VoiceClientFactory
 from video_voice_replacer.xai_voice_catalog import XaiVoiceCatalog
 
 MOCK_SAMPLE_VOICES = [
@@ -21,12 +25,14 @@ MOCK_SAMPLE_VOICES = [
     ListedVoice(voice_id="ara", name="Ara"),
 ]
 PICK_A_VOICE = "Pick one with: video-voice-replacer speak --voice <id>"
+REAL_SAMPLE_FOLDER = "voice-samples"
+MOCK_SAMPLE_FOLDER = "mock-voice-samples"
 
 
 def run_sample_voices(parsed):
     output_directory = parsed.output_directory
     if output_directory is None:
-        output_directory = default_sample_directory()
+        output_directory = default_sample_directory(mock_voice=parsed.mock_voice)
     if parsed.mock_voice:
         catalog = FixedVoiceCatalog(voices=MOCK_SAMPLE_VOICES)
         api_key = None
@@ -44,8 +50,10 @@ def run_sample_voices(parsed):
             confirmer = accept_sample_cost
         else:
             confirmer = confirm_sample_cost
-    factory = VoiceClientFactory(mock_voice=parsed.mock_voice, api_key=api_key)
+    factory = BuildSpeechClient(mock_voice=parsed.mock_voice, api_key=api_key)
     event_bus = EventBus()
+    event_bus.subscribe(EVENT_VOICE_SAMPLE_SKIPPED, print_saved_voice)
+    event_bus.subscribe(EVENT_VOICE_SAMPLE_FAILED, print_failed_voice)
     command = SampleVoices(
         catalog=catalog,
         event_bus=event_bus,
@@ -54,8 +62,6 @@ def run_sample_voices(parsed):
         sample_text=parsed.sample_text,
         output_directory=output_directory,
         force=parsed.force,
-        report_saved_voice=report_saved_voice,
-        report_failed_voice=report_failed_voice,
     )
     try:
         result = command.call()
@@ -76,15 +82,21 @@ def run_sample_voices(parsed):
     return 0
 
 
-def default_sample_directory():
+def default_sample_directory(*, mock_voice):
     home = Path.home()
-    directory = home / "video-voice-replacer" / "voice-samples"
+    folder_name = REAL_SAMPLE_FOLDER
+    if mock_voice:
+        folder_name = MOCK_SAMPLE_FOLDER
+    directory = home / "video-voice-replacer" / folder_name
     return directory
 
 
-def report_saved_voice(*, voice_id):
+def print_saved_voice(details):
+    voice_id = details["voice_id"]
     print(f"{voice_id}: already saved")
 
 
-def report_failed_voice(*, voice_id, message):
+def print_failed_voice(details):
+    voice_id = details["voice_id"]
+    message = details["message"]
     print(f"{voice_id}: {message}")

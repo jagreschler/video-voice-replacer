@@ -68,7 +68,7 @@ def _build_parser():
         "--out-dir",
         dest="output_directory",
         default=None,
-        help="Folder for the sample WAVs. The default is a voice-samples folder in your home directory.",
+        help="Folder for the sample WAVs. The default is ~/video-voice-replacer/voice-samples. --mock-voice uses mock-voice-samples.",
     )
     sample_parser.add_argument(
         "--yes",

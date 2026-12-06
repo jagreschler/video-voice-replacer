@@ -304,10 +304,30 @@ xAI streams the speech WAV. While those bytes are still arriving, the file does 
 
 `voices` prints the ids. `sample-voices` speaks one sentence in each of those voices and saves a WAV named after the voice id, so you can listen before `speak --voice`. The default sentence is `Hi, this is how I sound reading your video.` `--text` replaces it.
 
-The files stay on disk. The default folder is `~/video-voice-replacer/voice-samples` (`Path.home()` plus those two names). `--out-dir` chooses another folder. The folder is created when a sample is about to be written. If `<voice id>.wav` is already there, that voice is skipped: no speech request, and the line `eve: already saved`. The cost question counts only the voices that still need a file. The character total is the length of the sentence times that number of voices, at the same $15 per 1,000,000 characters as `speak`. If every sample is already saved, the command says so, prints the folder, asks nothing, and exits 0. `--force` speaks every voice again and replaces the files. `--yes` prints the cost and skips the question. Cancelling writes nothing new and exits 0.
+The files stay on disk. A real run uses `~/video-voice-replacer/voice-samples` (`Path.home()` plus those two names). `--mock-voice` uses `mock-voice-samples` in that same home folder, so a fake WAV is not saved as a real sample. `--out-dir` chooses another folder. The folder is created when a sample is about to be written. If `<voice id>.wav` is already there, that voice is skipped: no speech request, and the line `eve: already saved`. The cost question counts only the voices that still need a file. The character total is the length of the sentence times that number of voices, at the same $15 per 1,000,000 characters as `speak`. If every sample is already saved, the command says so, prints the folder, asks nothing, and exits 0. `--force` speaks every voice again and replaces the files. `--yes` prints the cost and skips the question. Cancelling writes nothing new and exits 0.
 
-`--mock-voice` skips the key, the cost question, and xAI. It uses a fixed list of two voices, `eve` and `ara`, and `MockSpeechClient` writes the WAVs. The dry-run sentence is printed only when a sample is about to be written. A folder that already has every sample stays quiet and free. Tests pass their own catalog into `SampleVoices`, the same way `ListVoices` tests pass a catalog.
+`--mock-voice` skips the key, the cost question, and xAI. It uses a fixed list of two voices, `eve` and `ara`, and `MockSpeechClient` writes the WAVs into the mock folder. The dry-run sentence is printed only when a sample is about to be written. A folder that already has every sample stays quiet and free. Tests pass their own catalog into `SampleVoices`, the same way `ListVoices` tests pass a catalog.
 
 One voice can fail, for example a 404. The command prints a short line that starts with that voice id and keeps going. The other WAVs are still written. `EVENT_VOICE_SAMPLED` is published only after a WAV is written, with `voice_id` and `output_path`. The command exits 1 if any voice failed. It then prints the folder and `Pick one with: video-voice-replacer speak --voice <id>`.
 
-`SampleVoices.call` lists the voices, skips files that are already saved, asks the confirmer, then speaks. The CLI in `sample_voices_command.py` checks the key with `require_api_key`, builds `XaiVoiceCatalog` or the fixed mock list, and builds one `XaiSpeechClient` per voice through `VoiceClientFactory`. A missing key still prints `Set XAI_API_KEY to your xAI API key.` and exits 1 before any request. A catalog failure uses the same messages as `voices`.
+`SampleVoices.call` lists the voices, skips files that are already saved, asks the confirmer, then speaks. The CLI in `sample_voices_command.py` checks the key with `require_api_key`, builds `XaiVoiceCatalog` or the fixed mock list, and builds one speech client per voice. A missing key still prints `Set XAI_API_KEY to your xAI API key.` and exits 1 before any request. A catalog failure uses the same messages as `voices`.
+
+## 2026-12-06 — Sample voices, after review
+
+### Mock samples stay out of the real folder
+
+`--mock-voice` with no `--out-dir` used to write `eve.wav` and `ara.wav` into `~/video-voice-replacer/voice-samples`. The next real run saw those files and skipped the voices, so the fake audio was treated as a saved xAI sample. Mock mode now defaults to `~/video-voice-replacer/mock-voice-samples`. `--out-dir` still chooses the folder when you pass one. A real run with no `--out-dir` still uses `voice-samples`.
+
+### A sample WAV has a real length
+
+xAI streams the speech WAV, and the RIFF and data sizes in that header are the placeholder `0xFFFFFFFF`. `speak` already turns those bytes into a timeline with `read_wav_clip`, which counts the frames that were actually read. A sample was being saved as the raw bytes, and a player such as QuickTime can refuse that file. `SampleVoices` now reads the clip and writes it again with `encode_wav`, the same writer the timeline uses. The saved file has the true sizes. Python's `wave` module then reports the real frame count.
+
+### Skip and failure are events
+
+`SampleVoices` does not print. A voice that already has a file publishes `EVENT_VOICE_SAMPLE_SKIPPED` with `voice_id` and `output_path`. A voice that fails publishes `EVENT_VOICE_SAMPLE_FAILED` with `voice_id` and `message`. `EVENT_VOICE_SAMPLED` is still only for a file that was written. The CLI subscribes two small handlers. They print the same lines as before: `eve: already saved` and `eve: <message>`.
+
+### One cost printer and one speech client
+
+The character line, the dollar line, and the `Continue? [y/N]` question live in `confirm_printed_cost` and `print_estimated_cost`. `speak` still prints `Voice: <id>` before those lines. `sample-voices` still prints `1 voice` or `N voices` before those lines. The words a person sees for `speak` stay the same.
+
+`BuildSpeechClient` is the only place that chooses `MockSpeechClient` or `XaiSpeechClient`. `call(voice_id=...)` uses that id for xAI. `call()` with no id still uses the voice the command was built with, which is what `speak` does. A missing or blank key still fails through `require_api_key`.

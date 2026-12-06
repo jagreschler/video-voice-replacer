@@ -23,6 +23,14 @@ def test_real_mode_without_a_key_fails():
         command.call()
 
 
+def test_call_uses_the_voice_it_is_given():
+    command = BuildSpeechClient(mock_voice=False, api_key="test-key", voice_id="eve")
+
+    client = command.call(voice_id="ara")
+
+    assert client.voice_id == "ara"
+
+
 def test_real_mode_with_a_blank_key_fails():
     command = BuildSpeechClient(mock_voice=False, api_key="   ")
 

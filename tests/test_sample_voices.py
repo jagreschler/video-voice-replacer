@@ -1,5 +1,9 @@
 from video_voice_replacer.errors import SpeechFailed
-from video_voice_replacer.events import EVENT_VOICE_SAMPLED, EventBus
+from video_voice_replacer.events import (
+    EVENT_VOICE_SAMPLE_FAILED,
+    EVENT_VOICE_SAMPLED,
+    EventBus,
+)
 from video_voice_replacer.listed_voice import ListedVoice
 from video_voice_replacer.mock_speech_client import MockSpeechClient
 from video_voice_replacer.sample_voices import SampleVoices
@@ -53,18 +57,18 @@ def test_cancel_writes_nothing_and_publishes_nothing(tmp_path):
     assert list(tmp_path.glob("*.wav")) == []
 
 
-def test_a_failed_voice_is_skipped_and_the_other_is_kept(tmp_path):
+def test_a_failed_voice_publishes_a_failed_event(tmp_path):
     factory = _RecordingFactory(failures={"ara": "voice ara is down"})
     events = []
-    failures = []
+    failed = []
     event_bus = EventBus()
     event_bus.subscribe(EVENT_VOICE_SAMPLED, events.append)
+    event_bus.subscribe(EVENT_VOICE_SAMPLE_FAILED, failed.append)
     command = _command(
         tmp_path,
         factory=factory,
         event_bus=event_bus,
         accepted=True,
-        failures=failures,
     )
 
     result = command.call()
@@ -75,22 +79,12 @@ def test_a_failed_voice_is_skipped_and_the_other_is_kept(tmp_path):
     assert result.failed_voice_ids == ["ara"]
     assert len(events) == 1
     assert events[0]["voice_id"] == "eve"
-    assert failures == [("ara", "voice ara is down")]
+    assert failed == [{"voice_id": "ara", "message": "voice ara is down"}]
 
 
-def _command(output_directory, *, factory, event_bus, accepted, failures=None):
-    recorded_failures = []
-    if failures is not None:
-        recorded_failures = failures
-
+def _command(output_directory, *, factory, event_bus, accepted):
     def confirmer(*, voice_count, character_count, estimated_dollars):
         return accepted
-
-    def report_saved(*, voice_id):
-        return None
-
-    def report_failed(*, voice_id, message):
-        recorded_failures.append((voice_id, message))
 
     voices = [
         ListedVoice(voice_id="eve", name="Eve"),
@@ -104,8 +98,6 @@ def _command(output_directory, *, factory, event_bus, accepted, failures=None):
         sample_text="Hi",
         output_directory=output_directory,
         force=False,
-        report_saved_voice=report_saved,
-        report_failed_voice=report_failed,
     )
     return command
 

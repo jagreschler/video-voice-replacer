@@ -1,9 +1,14 @@
 from pathlib import Path
 
 from video_voice_replacer.errors import SpeechFailed
-from video_voice_replacer.events import EVENT_VOICE_SAMPLED
+from video_voice_replacer.events import (
+    EVENT_VOICE_SAMPLE_FAILED,
+    EVENT_VOICE_SAMPLE_SKIPPED,
+    EVENT_VOICE_SAMPLED,
+)
 from video_voice_replacer.speech_cost import estimate_character_cost
 from video_voice_replacer.voice_sample_run import VoiceSampleRun
+from video_voice_replacer.wav_file import encode_wav, read_wav_clip
 
 DEFAULT_SAMPLE_TEXT = "Hi, this is how I sound reading your video."
 
@@ -19,8 +24,6 @@ class SampleVoices:
         sample_text,
         output_directory,
         force,
-        report_saved_voice,
-        report_failed_voice,
     ):
         self.catalog = catalog
         self.event_bus = event_bus
@@ -29,8 +32,6 @@ class SampleVoices:
         self.sample_text = sample_text
         self.output_directory = output_directory
         self.force = force
-        self.report_saved_voice = report_saved_voice
-        self.report_failed_voice = report_failed_voice
 
     def call(self):
         voices = self.catalog.list_voices()
@@ -39,7 +40,11 @@ class SampleVoices:
         for voice in voices:
             sample_path = output_directory / f"{voice.voice_id}.wav"
             if sample_path.exists() and not self.force:
-                self.report_saved_voice(voice_id=voice.voice_id)
+                self.event_bus.publish(
+                    EVENT_VOICE_SAMPLE_SKIPPED,
+                    voice_id=voice.voice_id,
+                    output_path=str(sample_path),
+                )
             else:
                 pending_voices.append(voice)
         if len(pending_voices) == 0:
@@ -66,10 +71,18 @@ class SampleVoices:
             sample_path = output_directory / f"{voice.voice_id}.wav"
             try:
                 speech_client = self.speech_client_factory.call(voice.voice_id)
-                wav_bytes = speech_client.synthesize(self.sample_text)
+                spoken_bytes = speech_client.synthesize(self.sample_text)
+                clip = read_wav_clip(spoken_bytes)
+                wav_bytes = encode_wav(
+                    frames=clip.frames,
+                    channel_count=clip.channel_count,
+                    sample_width=clip.sample_width,
+                    sample_rate=clip.sample_rate,
+                )
             except SpeechFailed as error:
                 failed_voice_ids.append(voice.voice_id)
-                self.report_failed_voice(
+                self.event_bus.publish(
+                    EVENT_VOICE_SAMPLE_FAILED,
                     voice_id=voice.voice_id,
                     message=str(error),
                 )

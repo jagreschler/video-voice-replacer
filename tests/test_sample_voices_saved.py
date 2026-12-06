@@ -99,17 +99,24 @@ def test_force_regenerates_saved_voices(tmp_path, monkeypatch, capsys):
     assert "Estimated cost: $0.001290" in captured.out
 
 
-def test_default_folder_lives_under_home(tmp_path, monkeypatch, capsys):
+def test_mock_default_folder_leaves_the_real_sample_folder_empty(
+    tmp_path, monkeypatch, capsys
+):
     monkeypatch.delenv("XAI_API_KEY", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     forbid_xai(monkeypatch)
-    output_directory = tmp_path / "video-voice-replacer" / "voice-samples"
+    real_directory = tmp_path / "video-voice-replacer" / "voice-samples"
+    mock_directory = tmp_path / "video-voice-replacer" / "mock-voice-samples"
 
     exit_code = main(["sample-voices", "--mock-voice", "--yes"])
 
     captured = capsys.readouterr()
+    real_wavs = []
+    if real_directory.exists():
+        real_wavs = list(real_directory.glob("*.wav"))
     assert exit_code == 0
-    assert (output_directory / "eve.wav").is_file()
-    assert (output_directory / "ara.wav").is_file()
-    assert f"Samples are in {output_directory}" in captured.out
+    assert real_wavs == []
+    assert (mock_directory / "eve.wav").is_file()
+    assert (mock_directory / "ara.wav").is_file()
+    assert f"Samples are in {mock_directory}" in captured.out

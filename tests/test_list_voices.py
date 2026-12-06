@@ -49,6 +49,9 @@ class _PreparedCatalog:
         self.calls = self.calls + 1
         return self.voices
 
+    def list_custom_voices(self):
+        return []
+
 
 class _BrokenCatalog:
     def __init__(self):

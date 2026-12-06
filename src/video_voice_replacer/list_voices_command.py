@@ -25,4 +25,17 @@ def run_list_voices(parsed):
         return 1
     for voice in voices:
         print(f"{voice.voice_id}  {voice.name}")
+    print_custom_voices(command)
     return 0
+
+
+def print_custom_voices(command):
+    if command.custom_list_note != "":
+        print(command.custom_list_note)
+        return
+    if len(command.custom_voices) == 0:
+        return
+    print("")
+    print("Custom voices")
+    for voice in command.custom_voices:
+        print(f"{voice.voice_id}  {voice.name}")

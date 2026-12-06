@@ -7,17 +7,35 @@ class RequireKnownVoice:
         self.voice_id = voice_id
 
     def call(self):
-        try:
-            voices = self.catalog.list_voices()
-        except SpeechFailed:
+        voices = _voices_or_none(self.catalog.list_voices)
+        if voices is None:
             return
-        wanted = self.voice_id.casefold()
-        for voice in voices:
-            folded = voice.voice_id.casefold()
-            if folded == wanted:
-                return
+        if _voice_is_listed(voices, self.voice_id):
+            return
+        custom_voices = _voices_or_none(self.catalog.list_custom_voices)
+        if custom_voices is None:
+            return
+        if _voice_is_listed(custom_voices, self.voice_id):
+            return
         message = (
             f"Unknown voice: {self.voice_id}. "
             "Run video-voice-replacer voices to see the choices."
         )
         raise SpeechFailed(message)
+
+
+def _voices_or_none(load_voices):
+    try:
+        voices = load_voices()
+    except SpeechFailed:
+        return None
+    return voices
+
+
+def _voice_is_listed(voices, voice_id):
+    wanted = voice_id.casefold()
+    for voice in voices:
+        folded = voice.voice_id.casefold()
+        if folded == wanted:
+            return True
+    return False

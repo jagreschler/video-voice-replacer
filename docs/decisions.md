@@ -405,3 +405,23 @@ When the clamp is what actually gets applied, the clip may still be longer than 
 ### One summary line
 
 After the WAV is written, `SpeakTranscript` publishes `EVENT_LINES_FITTED` with `fitted_count` and `limit_count`. The CLI prints `Fitted 12 lines to the original timing (3 hit the speed limit).` One fitted line says `1 line`. Zero and every other count say `lines`. The command does not print. `fitted_count` is how many lines had their speed changed. `limit_count` is how many of those stopped at 0.8× or 1.35×. A line inside the 5% band counts as neither. The event is not published when `--no-fit-timing` is set, and it is not published when the cost question is cancelled.
+
+## 2026-12-06 — Use a voice cloned in the console
+
+Jason cloned a voice in the xAI console and wanted `speak --voice` to accept that id. Built-in voices still come from `GET https://api.x.ai/v1/tts/voices`. Custom voices are not in that list. They are returned only by `GET https://api.x.ai/v1/custom-voices`, documented on the [custom voices](https://docs.grok.com/developers/model-capabilities/audio/custom-voices) page. The body is `{"voices": [{"voice_id", "name", ...}], "pagination_token"}`. `pagination_token` is null when there is no next page. A custom `voice_id` is sent to `POST /v1/tts` the same way as a built-in id.
+
+### No create command
+
+`POST /v1/custom-voices` needs an Enterprise plan. The console creates a voice for free, up to 30 per team, and only in the United States except Illinois. This program does not upload a clip or create a voice. The person clones it in the console, copies the voice id from the card's three-dot menu, and passes that id to `speak`. Only clone a voice you have permission to use.
+
+### The catalog reads both lists
+
+`XaiVoiceCatalog.list_voices` still reads only the built-in list. `sample-voices` uses that method, so it still speaks the built-in voices and does not spend money on a custom voice. `list_custom_voices` reads the custom list. It follows `pagination_token` until the token is missing, null, or empty, and it stops if a token comes back again. The usual team has at most 30 voices and the default page holds 100, so one response is the normal case. A voice on a later page is still accepted. The request uses the same Bearer key and the same `SpeechFailed` messages as the built-in list. Tests pass a fake `urlopen`. They do not call xAI.
+
+### A custom id is a known voice
+
+`RequireKnownVoice` checks the built-in list first. A match returns without asking for custom voices. It then checks the custom list. Comparison still uses `casefold()`, and the id you typed is still what is sent. When both lists load and the id is in neither, the error is still `Unknown voice: <id>. Run video-voice-replacer voices to see the choices.` If either list raises `SpeechFailed`, the check returns and speak still asks the cost question. A failed custom list cannot tell a cloned voice from a typo, and a failed list must not stop a voice xAI would have accepted. That is the same rule as a failed built-in list.
+
+### The voices command shows them apart
+
+`ListVoices` loads both lists. `EVENT_VOICES_LISTED` carries the built-in ids, then the custom ids. The CLI prints the built-in lines as before. When there is at least one custom voice, it prints a blank line, the heading `Custom voices`, then one line per voice: the voice id, two spaces, and the name. An empty custom list prints nothing else. If the custom request fails, the built-in lines still print, then `Custom voices could not be loaded.`, and the command exits 0. The built-in failure messages are unchanged: a rejected key or a network error on the built-in list still exits 1 and prints no voices.

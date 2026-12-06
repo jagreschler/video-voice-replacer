@@ -8,7 +8,8 @@ from video_voice_replacer.cost_prompt import (
     confirm_speech_cost,
 )
 from video_voice_replacer.errors import SpeechFailed, TranscriptUnreadable
-from video_voice_replacer.events import EventBus
+from video_voice_replacer.events import EVENT_LINES_FITTED, EventBus
+from video_voice_replacer.fit_clip_to_length import FitClipToLength
 from video_voice_replacer.require_api_key import require_api_key
 from video_voice_replacer.require_known_voice import RequireKnownVoice
 from video_voice_replacer.speak_transcript import SpeakTranscript
@@ -43,6 +44,10 @@ def run_speak(parsed, build_speech_client, voice_catalog=None):
             print(error, file=sys.stderr)
             return 1
     event_bus = EventBus()
+    fit_clip = None
+    if not parsed.no_fit_timing:
+        fit_clip = FitClipToLength
+        event_bus.subscribe(EVENT_LINES_FITTED, print_fit_summary)
     if parsed.mock_voice:
         print("Free dry run. No speech is sent to xAI.")
         confirmer = accept_free_speech
@@ -58,6 +63,7 @@ def run_speak(parsed, build_speech_client, voice_catalog=None):
         confirmer=confirmer,
         voice_id=voice_id,
         require_known_voice=require_known_voice,
+        fit_clip=fit_clip,
     )
     try:
         timeline = command.call()
@@ -74,6 +80,16 @@ def run_speak(parsed, build_speech_client, voice_catalog=None):
             if shift_is_visible(shift):
                 print(format_line_shift(shift))
     return 0
+
+
+def print_fit_summary(details):
+    fitted_count = details["fitted_count"]
+    limit_count = details["limit_count"]
+    message = (
+        f"Fitted {fitted_count} lines to the original timing "
+        f"({limit_count} hit the speed limit)."
+    )
+    print(message)
 
 
 def _build_known_voice_check(*, voice_id, api_key, voice_catalog):

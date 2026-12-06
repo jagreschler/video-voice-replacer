@@ -22,7 +22,7 @@ def test_a_long_clip_keeps_every_frame_and_warns(tmp_path, monkeypatch, capsys):
             return MockSpeechClient(duration_seconds=1.6)
 
     exit_code = main(
-        ["speak", str(transcript_path), str(output_path), "--yes"],
+        ["speak", str(transcript_path), str(output_path), "--yes", "--no-fit-timing"],
         build_speech_client=LongClipFactory(),
         voice_catalog=eve_catalog(),
     )
@@ -67,7 +67,7 @@ def test_a_tiny_overrun_prints_nothing_and_a_long_one_prints(
             return _TwoLengthClient()
 
     exit_code = main(
-        ["speak", str(transcript_path), str(output_path), "--yes"],
+        ["speak", str(transcript_path), str(output_path), "--yes", "--no-fit-timing"],
         build_speech_client=TwoLengthFactory(),
         voice_catalog=eve_catalog(),
     )

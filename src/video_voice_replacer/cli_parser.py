@@ -84,6 +84,11 @@ def build_parser():
         action="store_true",
         help="Use a free local voice instead of xAI. Ignores --voice.",
     )
+    speak_parser.add_argument(
+        "--no-fit-timing",
+        action="store_true",
+        help="Keep each line's spoken length instead of fitting it to the transcript.",
+    )
     separate_parser = subparsers.add_parser(
         "separate-voice",
         help="Split a WAV into a voice file and a background file.",

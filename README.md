@@ -15,7 +15,7 @@ video-voice-replacer speak transcript.json new-voice.wav
 video-voice-replacer replace-audio input.mp4 new-voice.wav -o output.mp4 --background background.wav --with-original voice.wav
 ```
 
-`transcribe` can read `voice.wav` (speech only) or the original `input.wav`. `speak` writes a new voice. `replace-audio --background` mixes that new voice with `background.wav` and puts the mix in a copy of the video. `--with-original` is optional. It also mixes in `voice.wav` from `separate-voice`, quieter than the new voice, so you can hear whether the new voice stays in sync. Leave the flag off for the finished video. The picture stays as it was.
+`transcribe` can read `voice.wav` (speech only) or the original `input.wav`. `speak` writes a new voice and fits each spoken line to its original slot. `--no-fit-timing` leaves the spoken length alone. `replace-audio --background` mixes that new voice with `background.wav` and puts the mix in a copy of the video. `--with-original` is optional. It also mixes in `voice.wav` from `separate-voice`, quieter than the new voice, so you can hear whether the new voice stays in sync. Leave the flag off for the finished video. The picture stays as it was.
 
 ## Install
 
@@ -168,7 +168,17 @@ xAI treats voice ids as the same regardless of capital letters, so `ara`, `Ara`,
 
 If xAI rejects the speech request, the message includes the short reason xAI sent, for example `xAI text-to-speech failed (400): text must not be empty`. A rejected API key still says `xAI rejected the API key.`
 
-`new-voice.wav` places each line at the `start` time from the transcript. The gaps between lines are silence. The file lasts at least until the last segment's `end`. If a line's audio runs past the next line's start, the later line moves forward so no words are cut off, and the command prints a short warning. A shift that would print as `0.0s` is left out.
+`new-voice.wav` places each line at the `start` time from the transcript. The gaps between lines are silence. The file lasts at least until the last segment's `end`.
+
+By default, each spoken line is sped up or slowed so it lasts `end` minus `start`, the slot from the transcript. The pitch stays the same. A line already within about 5% of that slot is left alone. Speed stays between 0.8× and 1.35×, so the voice does not sound dragged out or rushed. If the line is still too long after that, the later line moves forward and the command prints a short warning, the same warning as before. A shift that would print as `0.0s` is left out. When speaking finishes, one summary line is printed, for example `Fitted 12 lines to the original timing (3 hit the speed limit).`
+
+`--no-fit-timing` turns fitting off. Each line keeps the length the voice produced. Use it when you want to compare.
+
+```bash
+video-voice-replacer speak transcript.json new-voice.wav --no-fit-timing
+```
+
+Fitting runs with `--mock-voice` too, so you can try it with no key.
 
 `--mock-voice` is a free dry run. It does not read `XAI_API_KEY`, does not ask the cost question, and does not call xAI. It also ignores `--voice`. It prints `Free dry run. No speech is sent to xAI.` and writes a stand-in WAV so you can see the timing.
 

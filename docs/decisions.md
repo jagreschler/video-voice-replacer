@@ -375,3 +375,33 @@ With a background, the original is converted to that background's sample rate an
 The mixed FFmpeg commands are built from three parts: the `-i` inputs, the filter graph, and one output tail (`mixed_output_tail` in `mixed_output.py`). The picture is still copied and the mix is still AAC. The voice-only command, with no mix, still maps the new voice straight through.
 
 A missing file says `This original voice file does not exist`. A file that cannot be opened says `Could not read this original voice file`. `RequireOriginalVoice` raises those before FFmpeg is started, and the CLI prints the one line and exits 1. `RequireDistinctOutput` is the one check that the output path is not the input video, the new voice, the background, or the original voice. The same path, a symlink, and a hard link all count. FFmpeg would overwrite a file it is about to read. `EVENT_VIDEO_AUDIO_REPLACED` includes `original_path` only when the flag was used. The CLI subscribes to that event and prints the sync line. The command itself does not print.
+
+## 2026-12-06 — Fit each spoken line to its slot
+
+Jason ran the full pipeline and the new voice drifted. xAI's take of a line is often longer or shorter than the stretch in the transcript (`end` minus `start`). `speak` used to drop each clip in at the segment start. A long clip pushed every later line forward. The words were all there, but they no longer matched the picture.
+
+### Change the speed, keep the pitch
+
+`FitClipToLength` takes one `WavClip` and a target length in seconds. `call()` returns a new `WavClip`. It asks FFmpeg for the `atempo` filter, through `run_command` in `ffmpeg_runner.py`. `atempo` changes how fast the line plays and does not change the pitch. Speeding a line up with a sample-rate change would make it sound higher, like a chipmunk, so this step does not do that.
+
+`SpeakTranscript` does not build that command itself. The CLI passes `FitClipToLength` in as `fit_clip`. A test can pass a different object with the same `call()`. `--no-fit-timing` passes nothing, and the clips are placed the way they were before this step. Fitting is on when the flag is absent, including `--mock-voice`, so the timing can be tried with no API key and no charge.
+
+A blank line is still not sent to the voice, and its clip is still silence. It is not fit.
+
+### The speed stays in a small range
+
+`clip_tempo.py` is the math, with no FFmpeg. `speed_factor` is the clip length divided by the slot length. Bigger than 1 means the line is too long and has to go faster. Smaller than 1 means it is too short and has to slow down.
+
+`SLOWEST_SPEED` is `0.8`. At 0.8× the line lasts 25% longer (`1 / 0.8 = 1.25`). Slower than that, the gaps inside the sentence get long and the speaker sounds like they are hesitating. `FASTEST_SPEED` is `1.35`. At 1.35× the line lasts about 26% less time (`1 / 1.35` is about `0.74`). Faster than that, the consonants run together and the line is hard to catch on a first listen, even though the pitch did not rise. The usual problem is a line that ran long, so the fast side is a little wider than the exact mirror of 0.8×, which would be 1.25× (20% shorter). The slow side stays tighter because stretching a short line sounds worse than a modest speed-up.
+
+Those two numbers are inside the range one `atempo` filter accepts, which is 0.5 to 2.0. The filter range is what FFmpeg can do, not what still sounds like speech. Half speed and double speed are the wrong voice for a video. `ATEMPO_MIN` and `ATEMPO_MAX` name that filter range. `atempo_chain` splits a factor that falls outside it into several filters. Each filter stays between 0.5 and 2.0, and the filters multiply back to the same factor. With today's clamp, one filter is enough. The chain is what the FFmpeg command uses, so a later change to the clamp cannot hand FFmpeg an illegal filter.
+
+When the clamp is what actually gets applied, the clip may still be longer than the slot. `build_wav_timeline` then shifts the later lines, the same as before. No words are cut off to force a fit.
+
+### Skip a line that is already close
+
+`LENGTH_TOLERANCE` is `0.05`. If the clip length is within 5% of the slot, `FitClipToLength` returns that same clip and does not call FFmpeg. A two-second line that is a tenth of a second off is already close enough that a stretch would change the sound for a gap a viewer will not notice.
+
+### One summary line
+
+After the WAV is written, `SpeakTranscript` publishes `EVENT_LINES_FITTED` with `fitted_count` and `limit_count`. The CLI prints `Fitted 12 lines to the original timing (3 hit the speed limit).` One fitted line says `1 line`. Zero and every other count say `lines`. The command does not print. `fitted_count` is how many lines had their speed changed. `limit_count` is how many of those stopped at 0.8× or 1.35×. A line inside the 5% band counts as neither. The event is not published when `--no-fit-timing` is set, and it is not published when the cost question is cancelled.

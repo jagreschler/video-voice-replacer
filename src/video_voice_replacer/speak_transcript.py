@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from video_voice_replacer.errors import SpeechFailed
-from video_voice_replacer.events import EVENT_SPEECH_SYNTHESIZED
+from video_voice_replacer.events import EVENT_LINES_FITTED, EVENT_SPEECH_SYNTHESIZED
 from video_voice_replacer.speech_cost import estimate_speech_cost
 from video_voice_replacer.transcript_file import read_transcript
 from video_voice_replacer.transcript_segment import (
@@ -24,6 +24,7 @@ class SpeakTranscript:
         confirmer,
         voice_id,
         require_known_voice=None,
+        fit_clip=None,
     ):
         self.transcript_path = str(transcript_path)
         self.output_path = str(output_path)
@@ -32,6 +33,9 @@ class SpeakTranscript:
         self.confirmer = confirmer
         self.voice_id = voice_id
         self.require_known_voice = require_known_voice
+        self.fit_clip = fit_clip
+        self.fitted_count = 0
+        self.limit_count = 0
 
     def call(self):
         segments = read_transcript(self.transcript_path)
@@ -47,7 +51,7 @@ class SpeakTranscript:
         )
         if not confirmed:
             return None
-        clips = self._synthesize_in_order(segments)
+        clips = self._clips_for_segments(segments)
         timeline = build_wav_timeline(segments, clips)
         output_file = Path(self.output_path)
         output_file.write_bytes(timeline.wav_bytes)
@@ -55,18 +59,41 @@ class SpeakTranscript:
             EVENT_SPEECH_SYNTHESIZED,
             output_path=self.output_path,
         )
+        self._publish_fit()
         return timeline
 
-    def _synthesize_in_order(self, segments):
+    def _clips_for_segments(self, segments):
         spoken = []
         for segment in segments:
             if segment_text_is_blank(segment):
                 continue
             wav_bytes = self.speech_client.synthesize(segment.text)
             clip = read_wav_clip(wav_bytes)
-            spoken.append(clip)
+            fitted_clip = self._fit_line(segment, clip)
+            spoken.append(fitted_clip)
         clips = _clips_with_silence(segments, spoken)
         return clips
+
+    def _fit_line(self, segment, clip):
+        if self.fit_clip is None:
+            return clip
+        target_seconds = segment.end - segment.start
+        command = self.fit_clip(clip=clip, target_seconds=target_seconds)
+        fitted_clip = command.call()
+        if command.fitted:
+            self.fitted_count = self.fitted_count + 1
+        if command.hit_speed_limit:
+            self.limit_count = self.limit_count + 1
+        return fitted_clip
+
+    def _publish_fit(self):
+        if self.fit_clip is None:
+            return
+        self.event_bus.publish(
+            EVENT_LINES_FITTED,
+            fitted_count=self.fitted_count,
+            limit_count=self.limit_count,
+        )
 
 
 def _clips_with_silence(segments, spoken):

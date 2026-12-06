@@ -11,6 +11,38 @@ from video_voice_replacer.cli import main
 from video_voice_replacer.match_voice_loudness import MAX_VOICE_GAIN_DB
 
 
+def test_missing_loudness_reference_exits_before_ffmpeg(
+    talking_video, speech_audio, tmp_path, monkeypatch, capsys
+):
+    reference_path = tmp_path / "missing-voice.wav"
+    output_path = tmp_path / "out.mp4"
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("ffmpeg ran")
+
+    monkeypatch.setattr(subprocess, "run", refuse)
+
+    exit_code = main(
+        [
+            "replace-audio",
+            str(talking_video),
+            str(speech_audio),
+            "-o",
+            str(output_path),
+            "--loudness-reference",
+            str(reference_path),
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "This loudness reference file does not exist:" in captured.err
+    assert str(reference_path) in captured.err
+    assert "Could not measure loudness" not in captured.err
+    assert "Could not measure loudness" not in captured.out
+    assert not output_path.exists()
+
+
 def test_loudness_reference_matches_the_quiet_voice_not_the_mix(tmp_path):
     video_path, voice_path, output_path = tone_and_video(
         tmp_path,

@@ -450,11 +450,13 @@ The gain is applied to a temporary copy of the new voice, then the existing mix 
 
 `--loudness-reference` is only a measurement. It is not mixed in. Pass the clean voice from `separate-voice`, usually `voice.wav`. The order is that file when it is set, then the `--with-original` file, then the video's own audio. The background file is still not a reference. It is everything except the voice.
 
+A `--loudness-reference` path that is not on disk is an input error, the same as a missing video or voice. `RequireReplaceInputs` checks the output path, the video, the new voice, the background, the original voice, and that reference before any ffmpeg work. The command exits 1 and prints `This loudness reference file does not exist: ...`.
+
 ### The gain stays inside 12 dB, and peaks stay inside full scale
 
 `MAX_VOICE_GAIN_DB` is 12. A generated voice is often a few dB off, and sometimes about 10. More than 12 dB usually means the measurement is not the speaker: a noise floor, or a file that is almost silence. The command applies the 12 dB and leaves the rest of the gap, instead of blasting or muting the voice. The same number is the limit in both directions.
 
-A positive gain can push peaks over 0 dBFS. The samples would then be chopped flat. When the gain is above zero, the filter is `volume`, then `alimiter=limit=0.95:level=false`. The limiter only caps, at just under full scale. `level=false` keeps it from turning the whole voice up. The gained file is 32-bit float, so a peak over full scale would still be stored if the limiter were missing. A negative gain does not add the limiter. `--no-match-loudness` does not build `MatchVoiceLoudness` at all.
+A positive gain can push peaks over 0 dBFS. The samples would then be chopped flat. When the gain is above zero, the filter is `volume`, then `alimiter=limit=0.95:level=false`. The limiter only caps, at just under full scale. `level=false` keeps it from turning the whole voice up. The gained file is 32-bit float, so a peak over full scale would still be stored if the limiter were missing. A negative gain does not add the limiter. `--no-match-loudness` uses `UnchangedVoiceLoudness` instead of `MatchVoiceLoudness`. That stand-in keeps the new voice path, and its cleanup and publish do nothing, so `ReplaceVideoAudio.call` always writes `matched_path`, then cleans up and publishes.
 
 ### Skip when there is nothing to trust
 

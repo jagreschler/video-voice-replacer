@@ -46,22 +46,22 @@ def _reason_from_text(text):
 
 def _reason_field(payload):
     error_value = payload.get("error")
-    if isinstance(error_value, str):
-        stripped = error_value.strip()
-        if stripped != "":
-            return stripped
+    text = _text_or_empty(error_value)
+    if text != "":
+        return text
     if isinstance(error_value, dict):
-        message = error_value.get("message")
-        if isinstance(message, str):
-            stripped = message.strip()
-            if stripped != "":
-                return stripped
-    message = payload.get("message")
-    if isinstance(message, str):
-        stripped = message.strip()
-        if stripped != "":
-            return stripped
-    return ""
+        text = _text_or_empty(error_value.get("message"))
+        if text != "":
+            return text
+    text = _text_or_empty(payload.get("message"))
+    return text
+
+
+def _text_or_empty(value):
+    if not isinstance(value, str):
+        return ""
+    stripped = value.strip()
+    return stripped
 
 
 def _one_line(text):

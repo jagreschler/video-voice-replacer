@@ -412,7 +412,7 @@ Jason cloned a voice in the xAI console and wanted `speak --voice` to accept tha
 
 ### No create command
 
-`POST /v1/custom-voices` needs an Enterprise plan. The console creates a voice for free, up to 30 per team, and only in the United States except Illinois. This program does not upload a clip or create a voice. The person clones it in the console, copies the voice id from the card's three-dot menu, and passes that id to `speak`. Only clone a voice you have permission to use.
+`POST /v1/custom-voices` needs an Enterprise plan. This program does not create a voice. A custom voice already on the xAI account can still be listed, and `speak --voice` can still use it by name or id.
 
 ### The catalog reads both lists
 
@@ -433,3 +433,9 @@ If either list raises `SpeechFailed`, `call()` returns the typed value and speak
 ### The voices command shows them apart
 
 `ListVoices.call` returns one `VoiceListing`: the built-in `voices`, the `custom_voices`, and `custom_list_note`. The note is `None` when the custom list loaded. `EVENT_VOICES_LISTED` carries the built-in ids, then the custom ids. The CLI prints from that result. The built-in lines are unchanged. When there is at least one custom voice, it prints a blank line, the heading `Custom voices`, then one line per voice: the voice id, two spaces, and the name. An empty custom list prints nothing else. If the custom request fails, the built-in lines still print, then `Custom voices could not be loaded.`, and the command exits 0. The built-in failure messages are unchanged: a rejected key or a network error on the built-in list still exits 1 and prints no voices.
+
+## 2026-12-06 — Cloning how-to removed
+
+The README used to explain how to clone a voice from a clip: separate the speech, trim a sample, and upload that file in the xAI console. That does not work for someone else's recording. xAI voice cloning requires the speaker to read a live passphrase in the console ([Voice cloning](https://x.ai/voice/cloning)), so only your own voice can be cloned. Jason decided not to use cloning, and that how-to is gone.
+
+`voices` still lists custom voices from the xAI account, and `speak --voice` still accepts a custom voice's name or id. Those stay because they are harmless: they do not create a voice.

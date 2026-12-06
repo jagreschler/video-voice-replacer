@@ -94,6 +94,5 @@ def test_with_original_is_audible_where_the_new_voice_is_silent(original_mix):
 
 
 def test_replace_audio_says_the_original_is_mixed_in_for_sync(original_mix):
-    assert original_mix.plain_stdout == ""
-    assert "checking sync" in original_mix.mixed_stdout
-    assert original_mix.mixed_stdout.count("\n") == 1
+    assert "checking sync" not in original_mix.plain_stdout
+    assert original_mix.mixed_stdout.count("checking sync") == 1

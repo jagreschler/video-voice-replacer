@@ -13,6 +13,7 @@ from video_voice_replacer.ffmpeg_runner import (
     remove_partial_output,
     run_command,
 )
+from video_voice_replacer.match_voice_loudness import MatchVoiceLoudness
 from video_voice_replacer.require_distinct_output import RequireDistinctOutput
 from video_voice_replacer.require_original_voice import RequireOriginalVoice
 
@@ -27,6 +28,7 @@ class ReplaceVideoAudio:
         event_bus,
         background_path=None,
         original_path=None,
+        match_loudness=True,
     ):
         self.video_path = str(video_path)
         self.audio_path = str(audio_path)
@@ -38,6 +40,7 @@ class ReplaceVideoAudio:
         self.original_path = None
         if original_path is not None:
             self.original_path = str(original_path)
+        self.match_loudness = match_loudness
 
     def call(self):
         self._require_output_differs_from_inputs()
@@ -45,8 +48,24 @@ class ReplaceVideoAudio:
         self._require_audio_file()
         self._require_background_file()
         self._require_original_file()
-        self._write_replaced_video()
+        loudness_match = self._loudness_match()
+        try:
+            self._write_replaced_video(loudness_match.voice_path)
+        finally:
+            loudness_match.cleanup()
+        loudness_match.publish()
         self._publish_replaced()
+
+    def _loudness_match(self):
+        command = MatchVoiceLoudness(
+            video_path=self.video_path,
+            voice_path=self.audio_path,
+            original_path=self.original_path,
+            event_bus=self.event_bus,
+            enabled=self.match_loudness,
+        )
+        command.call()
+        return command
 
     def _require_output_differs_from_inputs(self):
         command = RequireDistinctOutput(
@@ -86,11 +105,11 @@ class ReplaceVideoAudio:
         require_original = RequireOriginalVoice(original_path=self.original_path)
         require_original.call()
 
-    def _write_replaced_video(self):
+    def _write_replaced_video(self, voice_path):
         background_format = self._read_background_format()
         builder = BuildReplaceAudioCommand(
             video_path=self.video_path,
-            audio_path=self.audio_path,
+            audio_path=voice_path,
             output_path=self.output_path,
             background_path=self.background_path,
             background_format=background_format,

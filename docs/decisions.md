@@ -433,3 +433,29 @@ If either list raises `SpeechFailed`, `call()` returns the typed value and speak
 ### The voices command shows them apart
 
 `ListVoices.call` returns one `VoiceListing`: the built-in `voices`, the `custom_voices`, and `custom_list_note`. The note is `None` when the custom list loaded. `EVENT_VOICES_LISTED` carries the built-in ids, then the custom ids. The CLI prints from that result. The built-in lines are unchanged. When there is at least one custom voice, it prints a blank line, the heading `Custom voices`, then one line per voice: the voice id, two spaces, and the name. An empty custom list prints nothing else. If the custom request fails, the built-in lines still print, then `Custom voices could not be loaded.`, and the command exits 0. The built-in failure messages are unchanged: a rejected key or a network error on the built-in list still exits 1 and prints no voices.
+
+## 2026-12-06 — Match the new voice's loudness
+
+A generated voice can sit several dB above or below the person in the original video. That jump is easy to hear, and it is louder still when `--background` or `--with-original` keeps the rest of the soundtrack at its old level.
+
+### One gain, measured in LUFS
+
+Integrated loudness (LUFS) is the average level a person hears. Two files can share a peak and still sound very different. `MeasureIntegratedLoudness` asks ffmpeg for `loudnorm=print_format=json` and reads `input_i`. That field is one number, so the code does not scrape a paragraph of filter text. The difference between the reference and the new voice, in dB, is the gain. ffmpeg's `volume=XdB` shifts LUFS by about that many dB. One LU is one dB, so a matched voice lands within about 1 LU.
+
+The gain is applied to a temporary copy of the new voice, then the existing mix uses that file. The background and the half-volume original stay on the filters they already had. Putting `volume` into each of those three graphs would be a second copy of the same idea, and a mistake there would turn the background up too.
+
+### The reference is the speaker when we have one
+
+`--with-original` points at the separated vocals, which are the speaker without music and noise. That file is the reference. Without the flag, the video's own audio is the reference. The background file is not the reference. It is everything except the voice, so matching to it would chase the music.
+
+### The gain stays inside 12 dB
+
+`MAX_VOICE_GAIN_DB` is 12. A generated voice is often a few dB off, and sometimes about 10. More than 12 dB usually means the measurement is not the speaker: a noise floor, or a file that is almost silence. The command applies the 12 dB and leaves the rest of the gap, instead of blasting or muting the voice. The same number is the limit in both directions.
+
+### Skip when there is nothing to trust
+
+Silence, a measurement ffmpeg cannot finish, and digital silence (`-inf`, or anything at or below -70 LUFS, the silence gate) do not produce a gain. A clip shorter than about 0.4 seconds also has no integrated loudness, because the meter needs that much audio. The new voice is mixed as it was, and the command prints `Could not measure loudness, so the new voice level is unchanged.` A missing `ffmpeg` is still the usual install error. It is not reported as a skipped match.
+
+`--no-match-loudness` turns the step off, the same way `--no-fit-timing` turns fitting off. The adjustment runs unless that flag is set.
+
+`ReplaceVideoAudio` publishes `EVENT_LOUDNESS_MATCHED` with `gain_db` after the video is written. The CLI prints `Matched voice loudness (+3.2 dB).` A skipped measurement publishes `EVENT_LOUDNESS_MATCH_SKIPPED`, and the CLI prints the one note. The command class does not print.

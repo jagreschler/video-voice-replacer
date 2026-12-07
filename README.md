@@ -218,6 +218,10 @@ video-voice-replacer replace-audio input.mp4 new-voice.wav -o output.mp4 --backg
 
 If `-o` points at the input video, the new voice file, the background file, or the original voice file, the command prints an error and exits with status 1, and that file is left unchanged. A missing file or an FFmpeg failure does the same: a short error on the screen and status 1. Nothing is left half-written.
 
+## Releases
+
+A pull request into `develop` sets `version` in `pyproject.toml` to `0.<pull request number>.0`. Merging that pull request (a merge commit) publishes `v0.<number>.0` as a GitHub pre-release, which is a release that is not marked latest. The notes are the pull request's "What this does and why" section, then a link to the pull request. Merging `develop` into `main` marks that version as the latest release. Those notes list each pre-release since the previous full release, so they can be replaced with a short summary.
+
 ## Tests
 
 ```bash

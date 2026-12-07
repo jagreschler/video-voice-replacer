@@ -1,0 +1,53 @@
+name: Pre-release on develop
+
+on:
+  push:
+    branches:
+      - develop
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  pre-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Publish the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          subject="$(git log -1 --pretty=%s)"
+          python -m video_voice_replacer.read_merge_pull_request --subject "$subject" > merge.env
+          if [ ! -s merge.env ]; then
+            echo "This commit is not a merged pull request"
+            exit 0
+          fi
+          set -a
+          . ./merge.env
+          set +a
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+            echo "Tag ${TAG} already exists"
+            exit 0
+          fi
+          gh pr view "$NUMBER" --json title,body > pull-request.json
+          python -m video_voice_replacer.build_prerelease_notes \
+            --pull-request pull-request.json \
+            --number "$NUMBER" \
+            > notes.md
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --latest=false \
+            --notes-file notes.md

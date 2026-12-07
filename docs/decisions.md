@@ -471,3 +471,19 @@ Silence, a measurement ffmpeg cannot finish, and digital silence (`-inf`, or any
 `--no-match-loudness` turns the step off, the same way `--no-fit-timing` turns fitting off. The adjustment runs unless that flag is set.
 
 `ReplaceVideoAudio` publishes `EVENT_LOUDNESS_MATCHED` with `gain_db` after the video is written. The CLI prints `Matched voice loudness (+3.2 dB).` A skipped measurement publishes `EVENT_LOUDNESS_MATCH_SKIPPED`, and the CLI prints the one note. The command class does not print.
+
+## 2026-12-07 — A version for each pull request
+
+Feature work lands on `develop`. `main` is for a release. The version in `pyproject.toml` now follows that. Each pull request into `develop` is `0.<pull request number>.0`. Pull request 22 is version `0.22.0`. The major stays 0 until there is a reason to call a release 1.0, and the patch stays 0. The pull request author sets that version in `pyproject.toml`.
+
+A GitHub Actions check runs only for a pull request whose base branch is `develop`. It fails while `pyproject.toml` says anything else. The message is the version to write, for example `Set version in pyproject.toml to 0.22.0`.
+
+### Three steps
+
+1. The pull request sets the version, and the check above keeps it honest.
+2. Merging into `develop` with a merge commit publishes a pre-release. GitHub's merge commit subject is `Merge pull request #22 from owner/branch`. The workflow reads 22 from that subject, tags the commit `v0.22.0`, and creates a GitHub pre-release. A pre-release is a real release people can open and download. The create command passes `--latest=false`, so GitHub does not mark it latest and it is not offered as the current version. A newer pre-release number would otherwise win that spot from the full release. The notes are the pull request body's "What this does and why" section: the text under that heading, stopping at the next heading. A line with the pull request link follows. If that heading is missing, or there is no text under it, the notes are the pull request title and the same link. If the tag already exists, the job stops. A commit that is not that merge subject, including a squash merge, does nothing.
+3. Merging `develop` into `main` reads version `V` from `pyproject.toml` and makes `vV` the latest full release. A full release is the release GitHub marks latest. If `vV` is still the pre-release from step 2, the job runs `gh release edit vV --prerelease=false --latest` and sets the notes. If that pre-release was never created, the job creates `vV` on the `main` commit. The notes are a heading, `Changes since v<previous>`, then one line per pre-release published after that previous full release. Each line has the version, the pull request title, and a link. When nothing has been a full release yet, the heading is `Changes since the start`. Those lines are a stand-in. On release day they get replaced with a short summary written by hand. If `vV` is already a full release, the job does nothing and leaves that summary alone.
+
+A tag created with the workflow's `GITHUB_TOKEN` does not start another workflow. Step 2 therefore both tags and publishes. Step 3 promotes or creates. Nothing waits for a tag push. The old `.github/workflows/release.yml`, which published on a tag push, is removed so a release is not created twice.
+
+The parsing lives in command classes, and the workflow files only call them. `ReadMergePullRequest` reads the number from a merge subject. `ReadProjectVersion` reads `pyproject.toml`. `CheckPullRequestVersion` compares that text with `0.<number>.0`. `ReadReleaseSection` takes the "What this does and why" text. `BuildPreReleaseNotes` and `BuildFullReleaseNotes` write the note text. `SelectReleasesSince` picks the pre-releases after the previous full release, oldest first. `DecideReleaseAction` chooses create, edit, or skip.

@@ -1,4 +1,4 @@
-from video_voice_replacer.build_prerelease_notes import BuildPreReleaseNotes
+from release_tools.build_prerelease_notes import BuildPreReleaseNotes
 
 
 def _notes(*, body, title):

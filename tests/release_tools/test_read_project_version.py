@@ -1,6 +1,6 @@
 import pytest
 
-from video_voice_replacer.read_project_version import ReadProjectVersion
+from release_tools.read_project_version import ReadProjectVersion
 
 
 def test_reads_the_project_version():

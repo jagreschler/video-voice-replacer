@@ -2,9 +2,9 @@ import os
 import sys
 from pathlib import Path
 
-from video_voice_replacer.project_version_mismatch import ProjectVersionMismatch
-from video_voice_replacer.pull_request_version import PullRequestVersion
-from video_voice_replacer.read_project_version import ReadProjectVersion
+from release_tools.project_version_mismatch import ProjectVersionMismatch
+from release_tools.pull_request_version import PullRequestVersion
+from release_tools.read_project_version import ReadProjectVersion
 
 
 class CheckPullRequestVersion:
@@ -21,8 +21,7 @@ class CheckPullRequestVersion:
         raise ProjectVersionMismatch(expected=expected.value)
 
 
-def main(argv=None):
-    del argv
+def main():
     number = int(os.environ["PR_NUMBER"])
     path = Path(os.environ.get("PYPROJECT", "pyproject.toml"))
     text = path.read_text(encoding="utf-8")

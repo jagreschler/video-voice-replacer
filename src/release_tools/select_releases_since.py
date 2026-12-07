@@ -2,8 +2,9 @@ import json
 import sys
 from pathlib import Path
 
-from video_voice_replacer.pull_request_version import pull_request_number
-from video_voice_replacer.pull_request_version import version_from_tag
+from release_tools.parse_options import parse_options
+from release_tools.pull_request_version import pull_request_number
+from release_tools.pull_request_version import version_from_tag
 
 
 class SelectReleasesSince:
@@ -70,24 +71,18 @@ class SelectReleasesSince:
         return False
 
 
-def main(argv=None):
-    args = sys.argv[1:] if argv is None else argv
-    version = _option(args, "--version")
-    text = Path(_option(args, "--releases")).read_text(encoding="utf-8")
+def main(argv):
+    options = parse_options(argv, "--version", "--releases")
+    text = Path(options.releases).read_text(encoding="utf-8")
     releases = json.loads(text)
     _previous, versions = SelectReleasesSince(
         releases=releases,
-        current_version=version,
+        current_version=options.version,
     ).call()
     for item in versions:
         print(pull_request_number(item))
     return 0
 
 
-def _option(args, name):
-    index = args.index(name)
-    return args[index + 1]
-
-
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

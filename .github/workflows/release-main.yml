@@ -27,12 +27,12 @@ jobs:
           PYTHONPATH: src
         run: |
           set -euo pipefail
-          version="$(python -m video_voice_replacer.read_project_version)"
+          version="$(python -m release_tools.read_project_version)"
           tag="v${version}"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isPrerelease > release.json 2>/dev/null; then
-            action="$(python -m video_voice_replacer.decide_release_action --release release.json)"
+            action="$(python -m release_tools.decide_release_action --release release.json)"
           else
-            action=create
+            action="$(python -m release_tools.decide_release_action --missing)"
           fi
           if [ "$action" = "skip" ]; then
             echo "Release ${tag} is already a full release"
@@ -43,7 +43,7 @@ jobs:
             --limit 200 \
             --json tagName,isPrerelease,publishedAt \
             > releases.json
-          python -m video_voice_replacer.select_releases_since \
+          python -m release_tools.select_releases_since \
             --version "$version" \
             --releases releases.json \
             > numbers.txt
@@ -55,7 +55,7 @@ jobs:
             gh pr view "$number" --repo "$GITHUB_REPOSITORY" --json number,title \
               > "pull-requests/${number}.json" || exit 1
           done < numbers.txt
-          python -m video_voice_replacer.build_full_release_notes \
+          python -m release_tools.build_full_release_notes \
             --version "$version" \
             --releases releases.json \
             --pull-requests pull-requests \

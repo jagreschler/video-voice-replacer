@@ -19,8 +19,7 @@ class ReadProjectVersion:
         return version
 
 
-def main(argv=None):
-    del argv
+def main():
     path = Path(os.environ.get("PYPROJECT", "pyproject.toml"))
     text = path.read_text(encoding="utf-8")
     version = ReadProjectVersion(text=text).call()

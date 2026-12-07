@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           subject="$(git log -1 --pretty=%s)"
-          python -m video_voice_replacer.read_merge_pull_request --subject "$subject" > merge.env
+          python -m release_tools.read_merge_pull_request --subject "$subject" > merge.env
           if [ ! -s merge.env ]; then
             echo "This commit is not a merged pull request"
             exit 0
@@ -41,7 +41,7 @@ jobs:
             exit 0
           fi
           gh pr view "$NUMBER" --json title,body > pull-request.json
-          python -m video_voice_replacer.build_prerelease_notes \
+          python -m release_tools.build_prerelease_notes \
             --pull-request pull-request.json \
             --number "$NUMBER" \
             > notes.md

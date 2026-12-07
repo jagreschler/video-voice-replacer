@@ -1,7 +1,8 @@
 import re
 import sys
 
-from video_voice_replacer.pull_request_version import PullRequestVersion
+from release_tools.parse_options import parse_options
+from release_tools.pull_request_version import PullRequestVersion
 
 _MERGE_SUBJECT = re.compile(r"\AMerge pull request #(\d+)\b")
 
@@ -17,10 +18,9 @@ class ReadMergePullRequest:
         return int(match.group(1))
 
 
-def main(argv=None):
-    args = sys.argv[1:] if argv is None else argv
-    subject = _option(args, "--subject")
-    number = ReadMergePullRequest(subject=subject).call()
+def main(argv):
+    options = parse_options(argv, "--subject")
+    number = ReadMergePullRequest(subject=options.subject).call()
     if number is None:
         return 0
     version = PullRequestVersion(pull_request_number=number)
@@ -29,10 +29,5 @@ def main(argv=None):
     return 0
 
 
-def _option(args, name):
-    index = args.index(name)
-    return args[index + 1]
-
-
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

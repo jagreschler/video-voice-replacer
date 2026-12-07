@@ -1,4 +1,4 @@
-from video_voice_replacer.read_release_section import ReadReleaseSection
+from release_tools.read_release_section import ReadReleaseSection
 
 
 def test_section_is_the_text_until_the_next_heading():

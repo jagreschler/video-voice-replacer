@@ -1,4 +1,4 @@
-from video_voice_replacer.build_full_release_notes import BuildFullReleaseNotes
+from release_tools.build_full_release_notes import BuildFullReleaseNotes
 
 
 def test_each_version_is_one_line_under_the_previous_release():

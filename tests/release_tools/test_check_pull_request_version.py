@@ -1,8 +1,8 @@
 import pytest
 
-from video_voice_replacer.check_pull_request_version import CheckPullRequestVersion
-from video_voice_replacer.check_pull_request_version import main
-from video_voice_replacer.project_version_mismatch import ProjectVersionMismatch
+from release_tools.check_pull_request_version import CheckPullRequestVersion
+from release_tools.check_pull_request_version import main
+from release_tools.project_version_mismatch import ProjectVersionMismatch
 
 
 def test_matching_version_is_accepted():

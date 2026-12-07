@@ -3,9 +3,10 @@ import os
 import sys
 from pathlib import Path
 
-from video_voice_replacer.pull_request_version import pull_request_number
-from video_voice_replacer.pull_request_version import pull_request_url
-from video_voice_replacer.select_releases_since import SelectReleasesSince
+from release_tools.parse_options import parse_options
+from release_tools.pull_request_version import pull_request_number
+from release_tools.pull_request_version import pull_request_url
+from release_tools.select_releases_since import SelectReleasesSince
 
 
 class BuildFullReleaseNotes:
@@ -29,16 +30,15 @@ class BuildFullReleaseNotes:
         return f"{heading}\n\n{body}\n"
 
 
-def main(argv=None):
-    args = sys.argv[1:] if argv is None else argv
-    version = _option(args, "--version")
-    text = Path(_option(args, "--releases")).read_text(encoding="utf-8")
+def main(argv):
+    options = parse_options(argv, "--version", "--releases", "--pull-requests")
+    text = Path(options.releases).read_text(encoding="utf-8")
     releases = json.loads(text)
     previous_tag, versions = SelectReleasesSince(
         releases=releases,
-        current_version=version,
+        current_version=options.version,
     ).call()
-    titles = _titles(Path(_option(args, "--pull-requests")))
+    titles = _titles(Path(options.pull_requests))
     repository = os.environ["GITHUB_REPOSITORY"]
     changes = []
     for item in versions:
@@ -72,10 +72,5 @@ def _titles(folder):
     return titles
 
 
-def _option(args, name):
-    index = args.index(name)
-    return args[index + 1]
-
-
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

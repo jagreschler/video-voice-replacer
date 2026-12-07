@@ -1,5 +1,5 @@
-from video_voice_replacer.read_merge_pull_request import ReadMergePullRequest
-from video_voice_replacer.read_merge_pull_request import main
+from release_tools.read_merge_pull_request import ReadMergePullRequest
+from release_tools.read_merge_pull_request import main
 
 
 def test_merge_subject_yields_the_pull_request_number():

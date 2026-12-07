@@ -1,4 +1,4 @@
-from video_voice_replacer.select_releases_since import SelectReleasesSince
+from release_tools.select_releases_since import SelectReleasesSince
 
 
 def _release(*, tag, prerelease, published_at):

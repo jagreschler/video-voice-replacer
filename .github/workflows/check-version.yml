@@ -21,4 +21,4 @@ jobs:
         env:
           PYTHONPATH: src
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: python -m video_voice_replacer.check_pull_request_version
+        run: python -m release_tools.check_pull_request_version

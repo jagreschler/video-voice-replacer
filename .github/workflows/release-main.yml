@@ -1,0 +1,75 @@
+name: Release on main
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Publish the full release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          version="$(python -m release_tools.read_project_version)"
+          tag="v${version}"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isPrerelease > release.json 2>/dev/null; then
+            action="$(python -m release_tools.decide_release_action --release release.json)"
+          else
+            action="$(python -m release_tools.decide_release_action --missing)"
+          fi
+          if [ "$action" = "skip" ]; then
+            echo "Release ${tag} is already a full release"
+            exit 0
+          fi
+          gh release list \
+            --repo "$GITHUB_REPOSITORY" \
+            --limit 200 \
+            --json tagName,isPrerelease,publishedAt \
+            > releases.json
+          python -m release_tools.select_releases_since \
+            --version "$version" \
+            --releases releases.json \
+            > numbers.txt
+          mkdir -p pull-requests
+          while IFS= read -r number; do
+            if [ -z "$number" ]; then
+              continue
+            fi
+            gh pr view "$number" --repo "$GITHUB_REPOSITORY" --json number,title \
+              > "pull-requests/${number}.json" || exit 1
+          done < numbers.txt
+          python -m release_tools.build_full_release_notes \
+            --version "$version" \
+            --releases releases.json \
+            --pull-requests pull-requests \
+            > notes.md
+          if [ "$action" = "edit" ]; then
+            gh release edit "$tag" \
+              --repo "$GITHUB_REPOSITORY" \
+              --prerelease=false \
+              --latest \
+              --notes-file notes.md
+          else
+            gh release create "$tag" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --latest \
+              --notes-file notes.md
+          fi

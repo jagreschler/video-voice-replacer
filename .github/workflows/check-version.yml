@@ -1,0 +1,24 @@
+name: Pull request version
+
+on:
+  pull_request:
+    branches:
+      - develop
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check pyproject version
+        env:
+          PYTHONPATH: src
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python -m release_tools.check_pull_request_version

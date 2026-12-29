@@ -492,4 +492,4 @@ The parsing lives in `src/release_tools/`. That package is not installed with th
 
 The code already uses a small set of patterns: command objects with `call()`, queries, probes, value objects, protocols, factories, a null object, event listeners, adapters, builders, and the package entry point. `docs/design-patterns.md` names each pattern that is in the tree, says what it is for here, and points at real files. A pattern the code does not use is left out, including a repository and a presenter. The list stays short so a reader can open each path and check it.
 
-The minor version moves from `0.22.0` to `0.23.0`. The version lives in `pyproject.toml`. The package `__init__.py` is empty and has no `__version__`, so that file stays as it is.
+The version moves from `0.22.0` to `0.24.0`. The version lives in `pyproject.toml`. The package `__init__.py` is empty and has no `__version__`, so that file stays as it is.

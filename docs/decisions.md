@@ -487,3 +487,9 @@ A GitHub Actions check runs only for a pull request whose base branch is `develo
 A tag created with the workflow's `GITHUB_TOKEN` does not start another workflow. Step 2 therefore both tags and publishes. Step 3 promotes or creates. Nothing waits for a tag push. The old `.github/workflows/release.yml`, which published on a tag push, is removed so a release is not created twice.
 
 The parsing lives in `src/release_tools/`. That package is not installed with the `video-voice-replacer` command. The workflows add `src` to `PYTHONPATH` and call the modules. `ReadMergePullRequest` reads the number from a merge subject. `ReadProjectVersion` reads `pyproject.toml`. `CheckPullRequestVersion` compares that text with `0.<number>.0`. `ReadReleaseSection` takes the "What this does and why" text. `BuildPreReleaseNotes` and `BuildFullReleaseNotes` write the note text. `SelectReleasesSince` picks the pre-releases after the previous full release, oldest first. `DecideReleaseAction` chooses create, edit, or skip, including when no release exists yet. The workflow runs the word that command prints.
+
+## 2026-12-29 — A map of the design patterns
+
+The code already uses a small set of patterns: command objects with `call()`, queries, probes, value objects, protocols, factories, a null object, event listeners, adapters, builders, and the package entry point. `docs/design-patterns.md` names each pattern that is in the tree, says what it is for here, and points at real files. A pattern the code does not use is left out, including a repository and a presenter. The list stays short so a reader can open each path and check it.
+
+The version moves from `0.22.0` to `0.24.0`. The version lives in `pyproject.toml`. The package `__init__.py` is empty and has no `__version__`, so that file stays as it is.
